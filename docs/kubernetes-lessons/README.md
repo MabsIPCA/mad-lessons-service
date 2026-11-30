@@ -18,3 +18,22 @@ The exploration endpoint intentionally returns observations without flags. This 
 | K10 | API server has no audit policy | `mad-k10-audit-canary` ConfigMap |
 
 See [K01](K01.md) through [K10](K10.md) for the individual procedure.
+
+## API/UI Integration
+
+All lessons can be explored and exploited through the following API endpoints:
+
+- **Base URL**: `http://madgoat.tech/api/lesson/{lesson-code}/explore`
+- **Method**: `POST`
+- **Content-Type**: `application/json`
+
+Each lesson has a specific action and target that can be used to retrieve information about the vulnerability and discover the honeypot flag. The API endpoints provide an alternative to command-line tools for exploring vulnerabilities.
+
+### Example API Usage
+```bash
+curl -X POST http://madgoat.tech/api/lesson/k01/explore \
+  -H "Content-Type: application/json" \
+  -d '{"action":"check-workload","target":"k01-privileged"}'
+```
+
+This provides a consistent interface for learners to explore vulnerabilities through both API and CLI methods.
