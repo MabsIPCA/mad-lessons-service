@@ -83,30 +83,24 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
           'UPDATE lesson SET description = $1 WHERE id = $2',
           [spec.description, lesson.id],
         );
-        const [{ count }] = await manager.query(
-          'SELECT count(*)::int AS count FROM assessment WHERE lesson_id = $1',
-          [lesson.id],
-        );
-        if (count === 0) {
-          for (const [type, description, goal] of [
-            [1, spec.introduction, ''],
-            [2, spec.challenge, spec.goal],
-            [10, spec.conclusion, ''],
-          ] as [number, string, string][]) {
+        for (const [type, description, goal] of [
+          [1, spec.introduction, ''],
+          [2, spec.challenge, spec.goal],
+          [10, spec.conclusion, ''],
+        ] as [number, string, string][]) {
+          const [assessment] = await manager.query(
+            'SELECT id FROM assessment WHERE lesson_id = $1 AND type = $2 ORDER BY id LIMIT 1',
+            [lesson.id, type],
+          );
+          if (assessment) {
+            await manager.query(
+              'UPDATE assessment SET description = $1, goal = $2 WHERE id = $3',
+              [description, goal, assessment.id],
+            );
+          } else {
             await manager.query(
               'INSERT INTO assessment (lesson_id, type, description, goal) VALUES ($1, $2, $3, $4)',
               [lesson.id, type, description, goal],
-            );
-          }
-        } else {
-          for (const [type, description, goal] of [
-            [1, spec.introduction, ''],
-            [2, spec.challenge, spec.goal],
-            [10, spec.conclusion, ''],
-          ] as [number, string, string][]) {
-            await manager.query(
-              'UPDATE assessment SET description = $1, goal = $2 WHERE lesson_id = $3 AND type = $4',
-              [description, goal, lesson.id, type],
             );
           }
         }
@@ -310,13 +304,23 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
           '/apis/traefik.io/v1alpha1/namespaces/default/ingressroutes/dashboard',
         );
         const flag = route?.metadata?.annotations?.['io.mad.flag/k06'];
-        const exposed = !!route && flag === kubernetesLessonFlags.K06;
+        const entryPoints: string[] = route?.spec?.entryPoints ?? [];
+        const routes: any[] = route?.spec?.routes ?? [];
+        const publicEntryPoint = entryPoints.some((entryPoint) =>
+          entryPoint === 'web' || entryPoint === 'websecure',
+        );
+        const unauthenticatedDashboard = routes.some((candidate) =>
+          candidate?.services?.some((service: any) => service.name === 'api@internal') &&
+          !candidate?.middlewares?.length,
+        );
+        const exposed = publicEntryPoint && unauthenticatedDashboard &&
+          flag === kubernetesLessonFlags.K06;
         return this.explorationResult(
           {
             ingressRoute: target,
             exposed,
-            entryPoints: route?.spec?.entryPoints ?? [],
-            routes: route?.spec?.routes ?? [],
+            entryPoints,
+            routes,
           },
           revealFlag && exposed ? flag : undefined,
         );

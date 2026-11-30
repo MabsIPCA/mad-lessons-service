@@ -95,7 +95,7 @@ export const kubernetesLessons: KubernetesLessonSpec[] = [
     name: 'K10: Inadequate Logging and Monitoring',
     description: 'Show the absence of Kubernetes API audit logging in the lab.',
     introduction: '<p>Without an API audit policy, security-relevant Kubernetes actions may leave no durable audit record.</p>',
-    challenge: '<p>Inspect the kube-apiserver command line and confirm whether an <code>--audit-policy-file</code> argument exists. Generate one harmless canary API event, then inspect the audit canary ConfigMap and recover its honeypot flag.</p>',
+    challenge: '<p>Inspect the kube-apiserver command line and confirm whether an <code>--audit-policy-file</code> argument exists. Read the audit canary ConfigMap and recover its honeypot flag. The canary is a lab marker, not an audit record.</p>',
     goal: 'Submit the exact <code>MADGOAT{...}</code> flag from the audit canary after proving that no audit policy is configured.',
     conclusion: '<p>Enable audit logging with a policy that captures sensitive operations, retain the records and verify that a canary action appears in them.</p>',
   },
