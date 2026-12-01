@@ -28,6 +28,13 @@ export class KubernetesLessonsController {
     return { interactive: this.lessons.interactive };
   }
 
+  @Get('intents')
+  @Header('Cache-Control', 'no-store')
+  @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
+  intents() {
+    return this.lessons.lessonIntents();
+  }
+
   @Get('labs/:code/defensive-review')
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
   defensiveReview(@Param('code') code: string) {

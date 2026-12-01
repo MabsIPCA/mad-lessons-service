@@ -11,6 +11,7 @@ import { readFileSync } from 'fs';
 import { request as httpsRequest } from 'https';
 import { connect, createServer, Server } from 'net';
 import { kubernetesLessons } from './catalog';
+import { kubernetesLessonIntents } from './lesson-intents';
 import { defensiveReviews } from './defensive-reviews';
 import {
   defensiveReviewChecks,
@@ -61,6 +62,14 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
 
   get interactive(): boolean {
     return process.env.DEPLOYMENT_KIND === 'kubernetes';
+  }
+
+  lessonIntents() {
+    return kubernetesLessons.map((spec) => ({
+      code: spec.code,
+      name: spec.name,
+      ...kubernetesLessonIntents[spec.code],
+    }));
   }
 
   defensiveReview(rawCode: string) {
