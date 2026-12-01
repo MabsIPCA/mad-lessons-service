@@ -4,6 +4,10 @@ import { UpdateAssessmentDto } from './dto/update-assessment.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AssessmentEntity } from '../../models/entitities';
+import {
+  activeLessonCondition,
+  retiredLessonParameters,
+} from '../../kubernetes-lessons/lesson-visibility';
 
 @Injectable()
 export class AssessmentsService {
@@ -22,11 +26,12 @@ export class AssessmentsService {
   }
 
   findOne(id: number) {
-    return this.assessmentRepository.findOne({
-      where: {
-        id,
-      },
-    });
+    return this.assessmentRepository
+      .createQueryBuilder('assessment')
+      .leftJoin('assessment.lesson_id', 'lesson')
+      .where('assessment.id = :id', { id })
+      .andWhere(activeLessonCondition, retiredLessonParameters)
+      .getOne();
   }
 
   update(id: number, updateAssessmentDto: UpdateAssessmentDto) {
@@ -42,6 +47,7 @@ export class AssessmentsService {
       .createQueryBuilder('assessment')
       .leftJoinAndSelect('assessment.lesson_id', 'lesson') // Assuming the foreign key column is named 'lesson_id'
       .where('assessment.lesson_id = :lesson_id', { lesson_id })
+      .andWhere(activeLessonCondition, retiredLessonParameters)
       .orderBy('assessment.type', 'ASC')
       .addOrderBy('assessment.id', 'ASC')
       .getMany();

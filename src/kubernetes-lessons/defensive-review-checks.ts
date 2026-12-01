@@ -26,12 +26,12 @@ export const defensiveReviewChecks: Readonly<Record<string, ReviewCheck[]>> = {
       prompt: 'Which acceptance results support the change?',
       choices: [
         'The unchanged privileged workload starts',
-        'The application cache succeeds, but policy behavior is unknown',
-        'Policy denies the privileged fixture and a normal request still writes to the approved cache',
+        'The application cache succeeds and the container root filesystem stays writable',
+        'A normal request writes to the approved cache and a write to the container root filesystem fails',
       ],
       correct: 'c',
       feedback:
-        'Verify both the policy boundary and the required application behavior.',
+        'Verify the filesystem write boundary and the required application behavior separately.',
     },
   ],
   K02: [
@@ -84,27 +84,27 @@ export const defensiveReviewChecks: Readonly<Record<string, ReviewCheck[]>> = {
   ],
   K04: [
     {
-      prompt: 'What does an audit-only finding establish?',
+      prompt: 'Why was the 09:00 UTC reporting release admitted?',
       choices: [
-        'Admission rejected the workload',
-        "The object violated the policy's reported criteria",
-        'The workload qualified for a permanent exception',
+        'The approved-registry policy was in report-only mode',
+        'The vendor registry was on the approved list',
+        'The violation in the report was an admission denial',
       ],
-      correct: 'b',
+      correct: 'a',
       feedback:
-        'An audit finding establishes a policy violation. Enforcement is established by an admission decision.',
+        'The report records a registry violation and the admission record shows that the request was allowed.',
     },
     {
       prompt:
-        'What should enforcement do after the temporary exception expires?',
+        'Which admission decisions are expected at 13:00 UTC?',
       choices: [
-        'Continue allowing all requests from the namespace',
-        'Deny all workload requests from the exception owner',
-        'Deny the fixture that violates the rule and continue admitting compliant fixtures',
+        'Allow both releases because the exception was granted earlier',
+        'Deny the reporting release and allow the compliant billing release',
+        'Deny both releases because enforcement has started',
       ],
-      correct: 'c',
+      correct: 'b',
       feedback:
-        'Recheck the former exception under the normal rule and retain the compliant control case.',
+        'The reporting exception has expired. Billing meets the enforced rule and provides the compliant control case.',
     },
   ],
   K05: [
@@ -155,54 +155,6 @@ export const defensiveReviewChecks: Readonly<Record<string, ReviewCheck[]>> = {
         'Check public availability and both sides of the operator access rule.',
     },
   ],
-  K07: [
-    {
-      prompt: 'What can you conclude when the monitoring client times out?',
-      choices: [
-        'Authentication blocked the request',
-        'The outcome is unavailable and needs independent evidence',
-        'Authorization explicitly denied the request',
-      ],
-      correct: 'b',
-      feedback:
-        'A timeout lacks an HTTP outcome. A denial requires evidence of the decision.',
-    },
-    {
-      prompt: 'Which acceptance plan covers the lesson objective?',
-      choices: [
-        'Confirm one monitor gets HTTP 200 on one node',
-        'Confirm one unauthenticated request gets an explicit denial',
-        'Check consistent authentication configuration across node pools and verify approved monitoring still works',
-      ],
-      correct: 'c',
-      feedback:
-        'Check fleet consistency alongside the legitimate monitoring path.',
-    },
-  ],
-  K08: [
-    {
-      prompt:
-        'Which identity design meets the fictional workload requirements?',
-      choices: [
-        'Give the approved workload a dedicated short-lived identity with only the required read',
-        'Give both workloads the shared node identity',
-        'Grant a dedicated identity administrative rights',
-      ],
-      correct: 'a',
-      feedback: 'Place the narrow permission with the workload that needs it.',
-    },
-    {
-      prompt: 'Which three test outcomes support the migration?',
-      choices: [
-        'Both workloads can read and old credentials still work',
-        'The approved read succeeds, the unrelated workload is denied, and expired credentials are rejected',
-        'Every read is denied after the switch',
-      ],
-      correct: 'b',
-      feedback:
-        'Test continuing access for the intended identity, isolation, and expiry.',
-    },
-  ],
   K09: [
     {
       prompt:
@@ -226,32 +178,6 @@ export const defensiveReviewChecks: Readonly<Record<string, ReviewCheck[]>> = {
       correct: 'a',
       feedback:
         'Verify effective identity and token need alongside the declared configuration.',
-    },
-  ],
-  K10: [
-    {
-      prompt:
-        'What can you conclude from a configured audit policy without a confirmed sink?',
-      choices: [
-        'There were no qualifying events',
-        'A policy is configured and delivery remains unverified',
-        'The expected canary reached the sink',
-      ],
-      correct: 'b',
-      feedback:
-        'Treat policy configuration and receipt at the destination as separate evidence.',
-    },
-    {
-      prompt:
-        'What would verify useful delivery without recording credential values?',
-      choices: [
-        'Check only that the policy file is present',
-        'Capture request bodies that contain credentials',
-        'Find the expected canary actor, operation, and timestamp at the sink within the agreed window',
-      ],
-      correct: 'c',
-      feedback:
-        'Verify timely delivery of the metadata needed to attribute the canary event.',
     },
   ],
 };

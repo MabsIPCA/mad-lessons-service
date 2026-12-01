@@ -4,6 +4,10 @@ import { LessonsService } from './lessons.service';
 import { CategoriesService } from '../categories/categories.service';
 import { CategoryEntity, LessonEntity } from '../../models/entitities';
 import { HttpException } from '@nestjs/common';
+import {
+  activeLessonCondition,
+  retiredLessonParameters,
+} from '../../kubernetes-lessons/lesson-visibility';
 
 describe('LessonsService', () => {
   let service: LessonsService;
@@ -14,6 +18,7 @@ describe('LessonsService', () => {
     lessonRepositoryMock = {
       createQueryBuilder: jest.fn(() => lessonRepositoryMock),
       where: jest.fn(() => lessonRepositoryMock),
+      andWhere: jest.fn(() => lessonRepositoryMock),
       orderBy: jest.fn(() => lessonRepositoryMock),
       getMany: jest.fn(),
     };
@@ -83,6 +88,10 @@ describe('LessonsService', () => {
       expect(lessonRepositoryMock.orderBy).toHaveBeenCalledWith(
         'lesson.id',
         'ASC',
+      );
+      expect(lessonRepositoryMock.andWhere).toHaveBeenCalledWith(
+        activeLessonCondition,
+        retiredLessonParameters,
       );
       expect(lessonRepositoryMock.getMany).toHaveBeenCalled();
     });

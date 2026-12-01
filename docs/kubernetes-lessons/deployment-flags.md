@@ -1,6 +1,6 @@
 # Deployment-specific flags without kubeconfig
 
-The [current API-only challenge](README.md#use-the-service-api-for-a-defensive-review) issues a personal flag after the learner interprets example evidence. A deployment-specific challenge would instead use a flag created for a running lab instance. This page describes a proposed design.
+The current assessments require flags recovered from the running lab resources. A deployment-specific challenge could instead use a flag created for each learner's lab instance. This page describes that proposed design.
 
 ## Who can do what
 

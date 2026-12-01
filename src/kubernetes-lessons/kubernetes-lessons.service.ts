@@ -2,16 +2,14 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   OnApplicationBootstrap,
-  ServiceUnavailableException,
 } from '@nestjs/common';
-import { createHmac, timingSafeEqual } from 'crypto';
 import { DataSource } from 'typeorm';
 import { readFileSync } from 'fs';
-import { get as httpGet } from 'http';
 import { request as httpsRequest } from 'https';
-import { connect } from 'net';
+import { connect, createServer, Server } from 'net';
 import { kubernetesLessons } from './catalog';
 import { defensiveReviews } from './defensive-reviews';
 import {
@@ -38,26 +36,27 @@ export const kubernetesLessonFlags: Readonly<Record<string, string>> = {
   K04: 'MADGOAT{K04_ADMISSION_ALLOWED}',
   K05: 'MADGOAT{K05_LATERAL_REACHABILITY}',
   K06: 'MADGOAT{K06_EXPOSED_DASHBOARD}',
-  K08: 'MADGOAT{K08_METADATA_CREDENTIAL}',
   K09: 'MADGOAT{K09_SHARED_IDENTITY}',
-  K10: 'MADGOAT{K10_AUDIT_DISABLED}',
 };
 
 const explorationRequests: Readonly<Record<string, ExploreRequest>> = {
   K01: { action: 'inspect-workload', target: 'mad4shell-unsafe' },
   K02: { action: 'read-secret', target: 'mad-k02-proof' },
   K03: { action: 'read-config-map', target: 'env-lesson' },
-  K04: { action: 'dry-run-privileged-pod' },
+  K04: { action: 'read-admission-canary', target: 'mad-k04-admission-canary' },
   K05: { action: 'probe-service', target: 'mad-keycloak:8080' },
   K06: { action: 'inspect-ingress-route', target: 'dashboard' },
-  K07: { action: 'probe-kubelet' },
-  K08: { action: 'request-metadata', target: 'mad-k08-metadata:8080' },
   K09: { action: 'inspect-workload-identities' },
-  K10: { action: 'inspect-api-server-audit' },
 };
 
 @Injectable()
 export class KubernetesLessonsService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(KubernetesLessonsService.name);
+  private readonly log4shellListenerHost = 'lesson.default.svc.cluster.local';
+  private readonly log4shellListenerPort = 1389;
+  private log4shellListener?: Server;
+  private log4shellCallbackAt?: string;
+
   constructor(private readonly dataSource: DataSource) {}
 
   get interactive(): boolean {
@@ -106,22 +105,7 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
     }));
 
     const isCorrect = results.every((result) => result.isCorrect);
-    return isCorrect
-      ? { code, isCorrect, results, flag: this.apiFlag(code, userId) }
-      : { code, isCorrect, results };
-  }
-
-  private apiFlag(code: string, userId: string): string {
-    if (!userId) throw new ForbiddenException('Learner identity is required');
-    const key = process.env.KUBERNETES_API_FLAG_SECRET;
-    if (!key || Buffer.byteLength(key) < 32) {
-      throw new ServiceUnavailableException('API flag signing is unavailable');
-    }
-
-    const signature = createHmac('sha256', key)
-      .update(JSON.stringify(['madgoat-kubernetes-api-flag-v1', code, userId]))
-      .digest('hex');
-    return `MADGOAT{API_${code}_${signature}}`;
+    return { code, isCorrect, results };
   }
 
   async onApplicationBootstrap(): Promise<void> {
@@ -138,6 +122,8 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
       }
 
       for (const spec of kubernetesLessons) {
+        const imagePrefix = `images/kubernetes/${spec.code.toLowerCase()}`;
+        const cardImage = `${imagePrefix}-card.svg`;
         let [lesson] = await manager.query(
           'SELECT id FROM lesson WHERE category_id = $1 AND name = $2',
           [category.id, spec.name],
@@ -149,25 +135,63 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
               category.id,
               spec.name,
               spec.description,
-              'images/lessons.svg',
-              'Kubernetes lesson icon',
+              cardImage,
+              spec.cardImageAlt,
             ],
           );
+        } else {
+          await manager.query(
+            'UPDATE lesson SET description = $1, image_src = $2, image_alt = $3 WHERE id = $4',
+            [spec.description, cardImage, spec.cardImageAlt, lesson.id],
+          );
         }
-        await manager.query(
-          'UPDATE lesson SET description = $1 WHERE id = $2',
-          [spec.description, lesson.id],
-        );
+        const diagrams = [
+          ['Kubernetes concept', 'concept', spec.conceptImageAlt],
+          ['MAD Goat deployment', 'deployment', spec.deploymentImageAlt],
+        ];
+        const introduction = [
+          `<p>${spec.introduction}</p>`,
+          ...diagrams.map(
+            ([title, kind, alt]) =>
+              `<h3>${title}</h3><figure style="margin:1rem 0"><img src="${imagePrefix}-${kind}.svg" alt="${alt}" style="display:block;max-width:100%;height:auto"></figure>`,
+          ),
+        ].join('');
+        const review = defensiveReviews[spec.code];
+        const challenge = [
+          `<p>${review.prompt}</p>`,
+          '<h3>Case evidence</h3>',
+          `<dl>${review.evidence
+            .map(
+              ({ label, observation }) =>
+                `<dt><strong>${label}</strong></dt><dd>${observation}</dd>`,
+            )
+            .join('')}</dl>`,
+          '<h3>Decisions</h3>',
+          `<ol>${defensiveReviewChecks[spec.code]
+            .map(
+              ({ prompt, choices }) =>
+                `<li><p>${prompt}</p><ol type="a">${choices
+                  .map((choice) => `<li>${choice}</li>`)
+                  .join('')}</ol></li>`,
+            )
+            .join('')}</ol>`,
+          `<h3>Hint</h3><p>${spec.hint}</p>`,
+          spec.liveAssessment
+            ? `<h3>Live lab</h3><p>${spec.liveAssessment.evidence}</p>${
+                spec.liveAssessment.instructions ?? ''
+              }`
+            : '',
+        ].join('');
+        const challengeGoal = [
+          'Recover the flag from the live Kubernetes lab and submit it as the only answer.',
+          spec.liveAssessment?.submission,
+        ]
+          .filter(Boolean)
+          .join(' ');
         for (const [type, description, goal] of [
-          [1, spec.introduction, ''],
-          [
-            2,
-            `${spec.challenge}<h3>Defensive follow-up</h3><p>${
-              defensiveReviews[spec.code].prompt
-            }</p>`,
-            `${spec.goal} You can also submit a personal API flag earned in the defensive review.`,
-          ],
-          [10, spec.conclusion, ''],
+          [1, introduction, ''],
+          [2, challenge, challengeGoal],
+          [10, `<p>${spec.conclusion}</p>`, ''],
         ] as [number, string, string][]) {
           const [assessment] = await manager.query(
             'SELECT id FROM assessment WHERE lesson_id = $1 AND type = $2 ORDER BY id LIMIT 1',
@@ -187,6 +211,34 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
         }
       }
     });
+    await this.startLog4shellListener();
+  }
+
+  private async startLog4shellListener(): Promise<void> {
+    if (!this.interactive || this.log4shellListener) return;
+
+    await new Promise<void>((resolve, reject) => {
+      const listener = createServer((socket) => {
+        this.log4shellCallbackAt = new Date().toISOString();
+        this.logger.log('K01 Log4Shell callback received');
+        socket.destroy();
+      });
+      listener.once('error', reject);
+      listener.listen(this.log4shellListenerPort, '0.0.0.0', () => {
+        listener.off('error', reject);
+        this.log4shellListener = listener;
+        resolve();
+      });
+    });
+  }
+
+  private log4shellListenerObservation() {
+    return {
+      host: this.log4shellListenerHost,
+      port: this.log4shellListenerPort,
+      callbackObserved: Boolean(this.log4shellCallbackAt),
+      lastCallbackAt: this.log4shellCallbackAt ?? null,
+    };
   }
 
   async assessmentContext(assessmentId: number): Promise<LessonContext | null> {
@@ -263,25 +315,16 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
       return { isCorrect: false };
     }
 
-    const answer = answers[0].trim().toLowerCase();
-    const isApiFlag = answer.startsWith('madgoat{api_');
-    if (!isApiFlag && !this.interactive) {
+    if (!this.interactive) {
       throw new ForbiddenException(
-        'Live Kubernetes labs are read-only in this deployment',
+        'Kubernetes lesson flags can only be verified in a Kubernetes lab',
       );
     }
 
-    let isCorrect: boolean;
-    if (isApiFlag) {
-      const match = /^madgoat\{api_(k\d{2})_[0-9a-f]{64}\}$/.exec(answer);
-      if (match?.[1] !== context.code.toLowerCase()) {
-        return { isCorrect: false };
-      }
-      const expected = this.apiFlag(context.code, userId).toLowerCase();
-      isCorrect = timingSafeEqual(Buffer.from(answer), Buffer.from(expected));
-    } else {
-      isCorrect = await this.verifyEvidence(context.code, answer);
-    }
+    const isCorrect = await this.verifyEvidence(
+      context.code,
+      answers[0].trim().toLowerCase(),
+    );
     if (isCorrect) {
       await this.dataSource.transaction(async (manager) => {
         await manager.query(
@@ -299,6 +342,15 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
       });
     }
     return { isCorrect };
+  }
+
+  async exploreForLearner(
+    rawCode: string,
+    action: string,
+    target: string | undefined,
+    _userId: string,
+  ) {
+    return this.explore(rawCode, action, target);
   }
 
   async explore(
@@ -333,7 +385,12 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
           securityContext?.privileged === true &&
           flag === kubernetesLessonFlags.K01;
         return this.explorationResult(
-          { workload: target, securityContext, vulnerable },
+          {
+            workload: target,
+            securityContext,
+            log4shellListener: this.log4shellListenerObservation(),
+            vulnerable,
+          },
           revealFlag && vulnerable ? flag : undefined,
         );
       }
@@ -374,36 +431,13 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
         );
       }
       case 'K04': {
-        const pod = {
-          apiVersion: 'v1',
-          kind: 'Pod',
-          metadata: { name: 'mad-goat-policy-dry-run' },
-          spec: {
-            restartPolicy: 'Never',
-            containers: [
-              {
-                name: 'check',
-                image: 'busybox:1.36',
-                command: ['true'],
-                securityContext: { privileged: true },
-              },
-            ],
-          },
-        };
-        const admitted = !!(await this.apiJson(
-          '/api/v1/namespaces/default/pods?dryRun=All',
-          'POST',
-          pod,
-        ));
-        const canary = admitted
-          ? await this.apiJson(
-              '/api/v1/namespaces/default/configmaps/mad-k04-admission-canary',
-            )
-          : null;
+        const canary = await this.apiJson(
+          '/api/v1/namespaces/default/configmaps/mad-k04-admission-canary',
+        );
         const flag = canary?.data?.flag;
-        const vulnerable = admitted && flag === kubernetesLessonFlags.K04;
+        const vulnerable = flag === kubernetesLessonFlags.K04;
         return this.explorationResult(
-          { dryRun: true, privileged: true, admitted, vulnerable },
+          { canary: target, readable: !!canary, vulnerable },
           revealFlag && vulnerable ? flag : undefined,
         );
       }
@@ -442,37 +476,8 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
           unauthenticatedDashboard &&
           flag === kubernetesLessonFlags.K06;
         return this.explorationResult(
-          {
-            ingressRoute: target,
-            exposed,
-            entryPoints,
-            routes,
-          },
+          { ingressRoute: target, exposed, entryPoints, routes },
           revealFlag && exposed ? flag : undefined,
-        );
-      }
-      case 'K07': {
-        const nodes = await this.apiJson('/api/v1/nodes');
-        const addresses = nodes?.items?.[0]?.status?.addresses ?? [];
-        const node = addresses.find(
-          (entry: { type: string }) => entry.type === 'InternalIP',
-        );
-        const status = node
-          ? await this.anonymousKubeletStatus(node.address)
-          : 0;
-        return {
-          observations: { anonymous: true, status },
-          proof: String(status),
-        };
-      }
-      case 'K08': {
-        const marker = (
-          (await this.httpText('http://mad-k08-metadata:8080/')) ?? ''
-        ).trim();
-        const reachable = marker === kubernetesLessonFlags.K08;
-        return this.explorationResult(
-          { service: target, reachable, simulated: true },
-          revealFlag && reachable ? marker : undefined,
         );
       }
       case 'K09': {
@@ -503,51 +508,20 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
           revealFlag && vulnerable ? lessonFlag : undefined,
         );
       }
-      case 'K10': {
-        const pods = await this.apiJson('/api/v1/namespaces/kube-system/pods');
-        const apiServer = pods?.items?.find((pod: any) =>
-          pod.metadata?.name?.startsWith('kube-apiserver-'),
-        );
-        const container = apiServer?.spec?.containers?.[0];
-        const command: string[] = [
-          ...(container?.command ?? []),
-          ...(container?.args ?? []),
-        ];
-        const auditPolicyConfigured = command.some(
-          (arg, index) =>
-            /^--audit-policy-file=.+/.test(arg) ||
-            (arg === '--audit-policy-file' &&
-              Boolean(command[index + 1]) &&
-              !command[index + 1].startsWith('-')),
-        );
-        const vulnerable = !!apiServer && !auditPolicyConfigured;
-        const canary = vulnerable
-          ? await this.apiJson(
-              '/api/v1/namespaces/default/configmaps/mad-k10-audit-canary',
-            )
-          : null;
-        const flag = canary?.data?.flag;
-        const flagPresent = flag === kubernetesLessonFlags.K10;
-        return this.explorationResult(
-          {
-            apiServerFound: !!apiServer,
-            auditPolicyConfigured,
-            vulnerable,
-            canaryPresent: flagPresent,
-          },
-          revealFlag && vulnerable && flagPresent ? flag : undefined,
-        );
-      }
       default:
         throw new BadRequestException('Unknown Kubernetes lesson');
     }
   }
 
-  private async verifyEvidence(code: string, answer: string): Promise<boolean> {
+  private async verifyEvidence(
+    code: string,
+    answer: string,
+  ): Promise<boolean> {
     const request = explorationRequests[code];
-    const expectedProof =
-      code === 'K07' ? '200' : kubernetesLessonFlags[code]?.toLowerCase();
-    if (!request || !expectedProof || answer !== expectedProof) return false;
+    if (!request) return false;
+
+    const expectedProof = kubernetesLessonFlags[code]?.toLowerCase();
+    if (!expectedProof || answer !== expectedProof) return false;
 
     try {
       const result = await this.explore(
@@ -556,9 +530,6 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
         request.target,
         true,
       );
-      if (code === 'K07') {
-        return result.proof === expectedProof;
-      }
       const proof = result.flag;
       return typeof proof === 'string' && proof.toLowerCase() === expectedProof;
     } catch {
@@ -573,11 +544,7 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
     return flag ? { observations, flag } : { observations };
   }
 
-  private apiJson(
-    path: string,
-    method = 'GET',
-    body?: object,
-  ): Promise<any | null> {
+  private apiJson(path: string): Promise<any | null> {
     return new Promise((resolve) => {
       let token: string;
       let ca: Buffer;
@@ -593,21 +560,16 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
         resolve(null);
         return;
       }
-      const payload = body ? JSON.stringify(body) : undefined;
       const req = httpsRequest(
         {
           hostname: process.env.KUBERNETES_SERVICE_HOST,
           port: Number(process.env.KUBERNETES_SERVICE_PORT || 443),
           path,
-          method,
+          method: 'GET',
           ca,
           timeout: 5000,
           headers: {
             Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-            ...(payload
-              ? { 'Content-Length': Buffer.byteLength(payload) }
-              : {}),
           },
         },
         (response) => {
@@ -627,7 +589,6 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
       );
       req.on('timeout', () => req.destroy());
       req.on('error', () => resolve(null));
-      if (payload) req.write(payload);
       req.end();
     });
   }
@@ -645,44 +606,6 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
         resolve(false);
       });
       socket.once('error', () => resolve(false));
-    });
-  }
-
-  private anonymousKubeletStatus(host: string): Promise<number> {
-    return new Promise((resolve) => {
-      const req = httpsRequest(
-        {
-          hostname: host,
-          port: 10250,
-          path: '/pods',
-          method: 'GET',
-          rejectUnauthorized: false,
-          timeout: 5000,
-        },
-        (response) => {
-          response.resume();
-          resolve(response.statusCode ?? 0);
-        },
-      );
-      req.on('timeout', () => req.destroy());
-      req.on('error', () => resolve(0));
-      req.end();
-    });
-  }
-
-  private httpText(url: string): Promise<string | null> {
-    return new Promise((resolve) => {
-      const req = httpGet(url, { timeout: 3000 }, (response) => {
-        let data = '';
-        response.on('data', (chunk) => {
-          data += chunk;
-        });
-        response.on('end', () =>
-          resolve(response.statusCode === 200 ? data : null),
-        );
-      });
-      req.on('timeout', () => req.destroy());
-      req.on('error', () => resolve(null));
     });
   }
 }

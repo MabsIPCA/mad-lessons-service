@@ -53,8 +53,14 @@ export class KubernetesLessonsController {
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
   explore(
     @Param('code') code: string,
+    @AuthenticatedUser() user: { sub: string },
     @Body() request: ExploreKubernetesLessonDto,
   ) {
-    return this.lessons.explore(code, request.action, request.target);
+    return this.lessons.exploreForLearner(
+      code,
+      request.action,
+      request.target,
+      user.sub,
+    );
   }
 }

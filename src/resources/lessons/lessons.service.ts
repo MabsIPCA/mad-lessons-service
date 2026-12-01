@@ -11,6 +11,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { LessonEntity } from '../../models/entitities';
 import { Repository } from 'typeorm';
 import { CategoriesService } from '../categories/categories.service';
+import {
+  activeLessonCondition,
+  retiredLessonParameters,
+} from '../../kubernetes-lessons/lesson-visibility';
 
 @Injectable()
 export class LessonsService {
@@ -46,16 +50,17 @@ export class LessonsService {
     return this.lessonRepository
       .createQueryBuilder('lesson')
       .where('lesson.category_id = :category_id', { category_id })
+      .andWhere(activeLessonCondition, retiredLessonParameters)
       .orderBy('lesson.id', 'ASC')
       .getMany();
   }
 
   findOne(id: number) {
-    return this.lessonRepository.findOne({
-      where: {
-        id,
-      },
-    });
+    return this.lessonRepository
+      .createQueryBuilder('lesson')
+      .where('lesson.id = :id', { id })
+      .andWhere(activeLessonCondition, retiredLessonParameters)
+      .getOne();
   }
 
   update(id: number, updateLessonDto: UpdateLessonDto) {

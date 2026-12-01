@@ -28,7 +28,7 @@ export const defensiveReviews: Readonly<Record<string, DefensiveReview>> = {
     steps: [
       'Compare privileged, non-root-only, and restricted configurations in a table. Record privilege, escalation, capabilities, and writable paths. Use redacted observations and a reviewed hardened configuration as evidence.',
       'Assume the application needs a writable cache. Decide which directory should remain writable and explain how a dedicated volume changes the scope of writes.',
-      'Write two acceptance checks. A policy check should reject the privileged configuration, and an application test should complete a normal request while writing to its cache.',
+      'Check that a normal request still writes to its cache and that a write to the container root filesystem fails.',
       'Record one risk that still requires another control, such as access to a shared volume.',
     ],
   },
@@ -75,27 +75,29 @@ export const defensiveReviews: Readonly<Record<string, DefensiveReview>> = {
   },
   K04: {
     prompt:
-      'Compare report-only and enforcing policy. Design a rollout for a team with one time-limited exception, and specify how policy tests would exercise both an approved workload and a rejected configuration.',
+      'Explain why the reporting release was admitted despite an approved-registry finding. Predict admission decisions for the rollout after the temporary exception expires.',
     evidence: [
       {
-        label: 'Approved fixture',
-        observation: 'Meets the proposed admission policy.',
-      },
-      {
-        label: 'Rejected fixture',
-        observation: 'Requests settings outside the proposed admission policy.',
-      },
-      {
-        label: 'Exception fixture',
+        label: '09:00 UTC rollout record',
         observation:
-          'A named owner approved a temporary exception with a recorded expiry.',
+          'Report-only mode. The reporting release uses a vendor registry outside the approved list. The report records a violation and admission records an allow decision.',
+      },
+      {
+        label: 'Temporary exception',
+        observation:
+          'The release owner approved an exception for the reporting workload only. It expires at 12:00 UTC and will not be renewed.',
+      },
+      {
+        label: '13:00 UTC enforcement fixtures',
+        observation:
+          'The approved-registry policy now enforces admission. The reporting release still uses the vendor registry. The billing release uses an approved registry and meets all other release requirements.',
       },
     ],
     steps: [
-      'List the workloads affected by the proposed admission rule. Identify an owner and an expiry date for the exception.',
-      'Explain what an audit report proves and what an admission decision proves. Decide what evidence the team should collect before switching to enforcement.',
-      'Define three policy tests using fixtures for a compliant workload, a prohibited configuration, and a workload within the documented exception.',
-      'Add a check for the exception after its expiry and describe how the team would handle an unexpected rejection during rollout.',
+      'Read the registry finding and the admission decision for the 09:00 UTC release.',
+      'Explain why report-only mode recorded a violation and still allowed the request.',
+      'Compare the exception expiry with the enforcement rollout time.',
+      'Predict an allow or deny decision for each 13:00 UTC release and identify which record would confirm the decision.',
     ],
   },
   K05: {
@@ -117,9 +119,9 @@ export const defensiveReviews: Readonly<Record<string, DefensiveReview>> = {
       },
     ],
     steps: [
-      'Draw a table of required flows with source, destination, port, and direction. Include name resolution as its own dependency.',
-      "Review the workload labels and the policies that select both ends of each flow. Confirm that the cluster's networking implementation enforces the policies.",
-      'Define an application health check for the required flow and a policy test for the denied flow. Keep application failures distinct from timeouts and policy decisions in your evidence.',
+      'List the database, DNS, and identity-service flows in a table with source, destination, port, and direction.',
+      'Add an expected policy decision to each row. Match the pod labels to the relevant egress and ingress rules, and record which rules should allow database traffic and DNS and which policy should block the identity-service path.',
+      'Turn those expected decisions into checks. Confirm the application can resolve names and connect to the database, and verify that the unrelated identity-service flow is blocked. Record application errors and timeouts separately from confirmed policy decisions.',
       'Describe how you would rerun the matrix after a label change or workload upgrade, when selectors could stop matching the intended pods.',
     ],
   },
@@ -145,60 +147,6 @@ export const defensiveReviews: Readonly<Record<string, DefensiveReview>> = {
       'Review alternate ingress and service paths in the deployment inventory before signing off on the management boundary.',
     ],
   },
-  K07: {
-    prompt:
-      'Compare the authentication and authorization decisions expected for an anonymous request and legitimate monitoring traffic. Distinguish an explicit denial from an unavailable endpoint, then define a configuration check across every node pool.',
-    evidence: [
-      {
-        label: 'Success',
-        observation: 'HTTP 200.',
-      },
-      {
-        label: 'Unauthenticated',
-        observation: 'HTTP 401.',
-      },
-      {
-        label: 'Forbidden',
-        observation: 'HTTP 403.',
-      },
-      {
-        label: 'Unavailable',
-        observation: 'The monitoring client timed out.',
-      },
-    ],
-    steps: [
-      'Start with an evidence sheet for a node configuration and a monitoring client. Record who owns each configuration and where bootstrap applies it.',
-      'Using status-only fixtures, classify success, unauthenticated, forbidden, and timeout outcomes. Explain what evidence you need before drawing a conclusion from a timeout.',
-      'Define two acceptance checks. The cluster security configuration should reject unauthenticated access, and the approved monitor should still receive its required telemetry.',
-      'Add a node-pool inventory check so newly provisioned nodes receive the same configuration.',
-    ],
-  },
-  K08: {
-    prompt:
-      'Compare a shared node identity with a dedicated, short-lived workload identity in a hypothetical cloud deployment. Specify how legitimate access survives the change and how you would tell that an unrelated workload is denied.',
-    evidence: [
-      {
-        label: 'Approved workload',
-        observation:
-          'Needs one read-only operation against a fictional cloud resource.',
-      },
-      {
-        label: 'Unrelated workload',
-        observation: 'Needs no access to the fictional cloud resource.',
-      },
-      {
-        label: 'Transition candidate',
-        observation:
-          'A short-lived workload identity replaces the shared node identity.',
-      },
-    ],
-    steps: [
-      'Use an architecture diagram with fictional service identities. Mark the boundary between the workload, identity provider, and cloud resource.',
-      'List the cloud actions the approved workload needs. Decide which actions belong in its dedicated role and which should be removed from the node identity.',
-      'Define expected results for an approved workload, an unrelated workload, and expired credentials in a simulator or policy test.',
-      'Record how you would detect an unexpected identity or permission change without collecting credentials in logs or reports.',
-    ],
-  },
   K09: {
     prompt:
       'Compare named identities, an existing workload using the namespace default, and a missing workload. Design separate identities and explain how audit attribution and token automount should be verified.',
@@ -221,32 +169,6 @@ export const defensiveReviews: Readonly<Record<string, DefensiveReview>> = {
       'Assign distinct identities to the two workloads. Record which one, if either, needs Kubernetes API access and justify the token setting.',
       'Define checks that show each workload presents the expected identity and that permitted API activity is attributable to the correct ServiceAccount.',
       'Add a regression case for a missing Deployment so a failed read cannot be mistaken for an existing workload using the default identity.',
-    ],
-  },
-  K10: {
-    prompt:
-      'Evaluate a deployment with no visible audit policy, one with a policy but no confirmed sink, and one with verified delivery. Design an audit acceptance check that captures useful metadata without logging credential values.',
-    evidence: [
-      {
-        label: 'Absent policy evidence',
-        observation: 'No policy is visible in the reviewed configuration.',
-      },
-      {
-        label: 'Delivery unverified',
-        observation:
-          'A policy is configured but there is no evidence of delivery.',
-      },
-      {
-        label: 'Delivery verified',
-        observation:
-          'The audit destination contains the expected canary event.',
-      },
-    ],
-    steps: [
-      'Review whether the API server configuration identifies a policy and a delivery destination. Check both the container command and arguments. Record missing or inaccessible configuration as unknown.',
-      'Choose two event types the policy should capture. Explain why metadata is sufficient for each and identify information to exclude from audit records.',
-      'Define a harmless, authorized canary event. Specify which actor, operation, and timestamp should appear at the sink within an agreed time.',
-      'Add checks for retention and delivery failures. An alert should distinguish an unavailable sink from an ordinary period with no matching events.',
     ],
   },
 };

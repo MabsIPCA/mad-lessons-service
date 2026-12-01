@@ -4,7 +4,10 @@ import * as request from 'supertest';
 import { DataSource } from 'typeorm';
 import { kubernetesLessons } from '../src/kubernetes-lessons/catalog';
 import { KubernetesLessonsController } from '../src/kubernetes-lessons/kubernetes-lessons.controller';
-import { KubernetesLessonsService } from '../src/kubernetes-lessons/kubernetes-lessons.service';
+import {
+  kubernetesLessonFlags,
+  KubernetesLessonsService,
+} from '../src/kubernetes-lessons/kubernetes-lessons.service';
 import { AnswersController } from '../src/resources/answers/answers.controller';
 import { AnswersService } from '../src/resources/answers/answers.service';
 
@@ -13,11 +16,8 @@ describe('Kubernetes defensive review API', () => {
   const query = jest.fn();
   const transaction = jest.fn().mockResolvedValue(undefined);
   const progressWrite = jest.fn();
-  const originalSigningKey = process.env.KUBERNETES_API_FLAG_SECRET;
 
   beforeAll(async () => {
-    process.env.KUBERNETES_API_FLAG_SECRET =
-      'fixture-only-test-signing-key-with-adequate-length';
     const module = await Test.createTestingModule({
       controllers: [KubernetesLessonsController, AnswersController],
       providers: [
@@ -48,11 +48,6 @@ describe('Kubernetes defensive review API', () => {
   });
 
   afterAll(async () => {
-    if (originalSigningKey === undefined) {
-      delete process.env.KUBERNETES_API_FLAG_SECRET;
-    } else {
-      process.env.KUBERNETES_API_FLAG_SECRET = originalSigningKey;
-    }
     await app?.close();
   });
 
@@ -96,17 +91,90 @@ describe('Kubernetes defensive review API', () => {
       .get('/kubernetes-lessons/labs/K99/defensive-review')
       .expect(404));
 
+  it.each(['K07', 'K08', 'K10'])(
+    'retires %s reviews and prevents submissions against existing assessments',
+    async (code) => {
+      query.mockResolvedValue([{ lesson_id: 117, code, type: 2 }]);
+      const client = request(app.getHttpServer());
+
+      await client
+        .get(`/kubernetes-lessons/labs/${code}/defensive-review`)
+        .expect(404);
+      await client
+        .post('/assessments/17/answers/validation')
+        .send({ answers: ['MADGOAT{K04_ADMISSION_ALLOWED}'] })
+        .expect(403);
+      expect(transaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('requires the K06 flag from the exposed route to complete the assessment', async () => {
+    const service = app.get(KubernetesLessonsService);
+    const interactive = jest
+      .spyOn(service, 'interactive', 'get')
+      .mockReturnValue(true);
+    const route = jest.spyOn(service as any, 'apiJson');
+    const setRoute = (middlewares: { name: string }[]) =>
+      route.mockResolvedValue({
+        metadata: { annotations: { 'io.mad.flag/k06': kubernetesLessonFlags.K06 } },
+        spec: {
+          entryPoints: ['web'],
+          routes: [{ services: [{ name: 'api@internal' }], middlewares }],
+        },
+      });
+    const client = request(app.getHttpServer());
+    const explore = () =>
+      client
+        .post('/kubernetes-lessons/labs/K06/explore')
+        .send({ action: 'inspect-ingress-route', target: 'dashboard' })
+        .expect(201)
+        .expect('Cache-Control', 'no-store');
+    const assessment = '/assessments/16/answers/validation';
+    query.mockResolvedValue([{ lesson_id: 116, code: 'K06', type: 2 }]);
+
+    try {
+      setRoute([{ name: 'dashboard-auth' }]);
+      const protectedRoute = await explore();
+      expect(protectedRoute.body.observations.exposed).toBe(false);
+      expect(protectedRoute.body).not.toHaveProperty('proof');
+
+      setRoute([]);
+      const { body } = await explore();
+      expect(body.observations.exposed).toBe(true);
+      expect(body).not.toHaveProperty('proof');
+      await client
+        .post(assessment)
+        .set('x-test-user', 'another-learner')
+        .send({ answers: [kubernetesLessonFlags.K06] })
+        .expect(201, { isCorrect: true });
+
+      setRoute([{ name: 'dashboard-auth' }]);
+      await client
+        .post(assessment)
+        .send({ answers: [kubernetesLessonFlags.K06] })
+        .expect(201, { isCorrect: false });
+      expect(transaction).toHaveBeenCalledTimes(1);
+
+      setRoute([]);
+      await client
+        .post(assessment)
+        .send({ answers: [kubernetesLessonFlags.K06] })
+        .expect(201, { isCorrect: true });
+      expect(transaction).toHaveBeenCalledTimes(2);
+    } finally {
+      route.mockRestore();
+      interactive.mockReturnValue(false);
+    }
+  });
+
   it.each([
     ['K01', 'b', 'c'],
     ['K02', 'a', 'b'],
     ['K03', 'c', 'a'],
-    ['K04', 'b', 'c'],
+    ['K04', 'a', 'b'],
     ['K05', 'a', 'b'],
     ['K06', 'c', 'a'],
-    ['K07', 'b', 'c'],
-    ['K08', 'a', 'b'],
     ['K09', 'c', 'a'],
-    ['K10', 'b', 'c'],
   ])(
     'checks both %s decisions and gives targeted feedback',
     async (code, first, second) => {
@@ -119,64 +187,29 @@ describe('Kubernetes defensive review API', () => {
       expect(correct.body).toEqual({
         code,
         isCorrect: true,
-        flag: expect.stringMatching(
-          new RegExp(`^MADGOAT\\{API_${code}_[0-9a-f]{64}\\}$`),
-        ),
         results: [
           { question: 1, isCorrect: true, feedback: expect.any(String) },
           { question: 2, isCorrect: true, feedback: expect.any(String) },
         ],
       });
 
-      const partial = await request(app.getHttpServer())
-        .post(path)
-        .send({ answers: [first === 'a' ? 'b' : 'a', second] })
-        .expect(200);
-      expect(partial.body.isCorrect).toBe(false);
-      expect(partial.body).not.toHaveProperty('flag');
-      expect(partial.body.results.map(({ isCorrect }) => isCorrect)).toEqual([
-        false,
-        true,
-      ]);
+      for (const firstChoice of ['a', 'b', 'c']) {
+        for (const secondChoice of ['a', 'b', 'c']) {
+          if (firstChoice === first && secondChoice === second) continue;
+          const rejected = await request(app.getHttpServer())
+            .post(path)
+            .send({ answers: [firstChoice, secondChoice] })
+            .expect(200);
+          expect(rejected.body.isCorrect).toBe(false);
+          expect(rejected.body).not.toHaveProperty('flag');
+          expect(rejected.body.results.map(({ isCorrect }) => isCorrect)).toEqual([
+            firstChoice === first,
+            secondChoice === second,
+          ]);
+        }
+      }
       expect(query).not.toHaveBeenCalled();
       expect(transaction).not.toHaveBeenCalled();
-
-      const { flag } = correct.body;
-      query.mockImplementation(async (_sql, [id]) => [
-        {
-          lesson_id: id === 11 ? 111 : 112,
-          code: id === 11 ? code : 'K99',
-          type: 2,
-        },
-      ]);
-      const submissionPath = '/assessments/11/answers/validation';
-
-      await request(app.getHttpServer())
-        .post(submissionPath)
-        .set('x-test-user', 'another-learner')
-        .send({ answers: [flag] })
-        .expect(201, { isCorrect: false });
-      await request(app.getHttpServer())
-        .post('/assessments/12/answers/validation')
-        .send({ answers: [flag] })
-        .expect(201, { isCorrect: false });
-      expect(transaction).not.toHaveBeenCalled();
-
-      await request(app.getHttpServer())
-        .post(submissionPath)
-        .send({ answers: [flag] })
-        .expect(201, { isCorrect: true });
-      expect(transaction).toHaveBeenCalledTimes(1);
-      expect(progressWrite).toHaveBeenNthCalledWith(
-        1,
-        expect.stringContaining('INSERT INTO user_assessment_progress'),
-        [11, 'test-learner'],
-      );
-      expect(progressWrite).toHaveBeenNthCalledWith(
-        2,
-        expect.stringContaining('INSERT INTO user_lesson_progress'),
-        [111, 'test-learner'],
-      );
     },
   );
 
