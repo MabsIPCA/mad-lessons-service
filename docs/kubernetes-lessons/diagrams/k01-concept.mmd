@@ -1,0 +1,6 @@
+flowchart TB
+  request["Attacker-controlled X-API-Version header"] --> log4j["Vulnerable Log4j records the header"]
+  log4j --> foothold["Code execution in the application process"]
+  foothold --> context["Pod security context"]
+  context --> identity["Process UID and capabilities"]
+  context --> filesystem["Filesystem and device access"]

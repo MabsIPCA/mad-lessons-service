@@ -1,0 +1,4 @@
+flowchart TB
+  unsafe["K01 foothold / mad4shell-unsafe"] -->|"mounted token reads"| config["ConfigMap / env-lesson<br/>Contains the DB_PASSWORD key"]
+  config -->|"environment reference"| lesson["Deployment / lesson"]
+  lesson -->|"connects to"| database["Service / db-lesson"]

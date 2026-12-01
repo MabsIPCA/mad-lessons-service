@@ -1,0 +1,5 @@
+flowchart TB
+  config["ConfigMap"] -->|"general settings"| workload["Application"]
+  secret["Secret"] -->|"credential reference"| workload
+  workload --> replica1["Replica 1"]
+  workload --> replica2["Replica 2"]

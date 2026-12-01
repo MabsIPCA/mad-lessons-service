@@ -1,0 +1,5 @@
+flowchart TB
+  first["Workload A"] -->|"selects"| accountA["ServiceAccount A"]
+  second["Workload B"] -->|"selects"| accountB["ServiceAccount B"]
+  accountA -->|"caller identity"| audit["API audit record"]
+  accountB -->|"caller identity"| audit

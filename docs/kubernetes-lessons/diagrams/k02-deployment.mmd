@@ -1,0 +1,8 @@
+flowchart TB
+  unsafe["K01 foothold / mad4shell-unsafe"] -->|"uses mounted token"| account["ServiceAccount / default"]
+  account -->|"subject of"| binding["mad-secrets-reader-binding"]
+  binding -->|"references"| role["Role / mad-secrets-reader"]
+  account -->|"subject of"| clusterBinding["mad-cluster-admin"]
+  clusterBinding --> clusterRole["ClusterRole / cluster-admin"]
+  role --> secret["Secret / mad-k02-proof"]
+  clusterRole --> secret

@@ -1,0 +1,5 @@
+flowchart TB
+  request["Release request"] --> evaluation["Admission policy"]
+  evaluation -->|"report-only"| report["Record the finding"]
+  evaluation -->|"enforcement"| rule["Apply rule and<br/>active exceptions"]
+  rule --> outcome["Allow or deny"]

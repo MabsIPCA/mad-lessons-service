@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img">
+  <title>Ingress routes and management boundary</title>
+  <rect width="64" height="64" rx="14" fill="#fcecf1"/>
+  <g fill="none" stroke="#9b3658" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M11 41V22h15m-5-5 5 5-5 5m10 11V16h20v22m-24 0h28m-21 7h14m-11 0-3 6m14-6 3 6"/></g>
+</svg>

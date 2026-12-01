@@ -1,0 +1,5 @@
+flowchart TB
+  cluster["MAD Goat Minikube"] --> controller["Kyverno admission controller"]
+  controller --> installed["mad-goat-allow-all<br/>Observed mode: Audit"]
+  installed -.->|"compare with"| exercise["K04 recorded registry case"]
+  exercise --> review["Finding, admission decision,<br/>and exception expiry"]

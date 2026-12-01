@@ -1,0 +1,5 @@
+flowchart TB
+  pod["Workload"] -->|"runs as"| account["ServiceAccount"]
+  binding["RoleBinding"] -->|"names the subject"| account
+  binding -->|"references"| role["Role"]
+  role --> rules["Allowed verbs and resources"]

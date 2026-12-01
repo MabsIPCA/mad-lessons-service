@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img">
+  <title>Distinct workload identities</title>
+  <rect width="64" height="64" rx="14" fill="#eaf2ed"/>
+  <g fill="none" stroke="#35664a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="23" cy="23" r="6"/><circle cx="43" cy="27" r="5"/><path d="M12 43v-3a11 11 0 0 1 22 0v3zm25-6a9 9 0 0 1 15 7v2H39"/></g>
+</svg>

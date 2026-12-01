@@ -1,0 +1,5 @@
+flowchart TB
+  unsafe["K01 foothold / mad4shell-unsafe"] -->|"required connection"| db["db-lesson"]
+  unsafe -->|"unrelated reachable path"| identity["mad-keycloak"]
+  db -.-> policy["Backend pods selected by<br/>NetworkPolicy / mad-network"]
+  identity -.-> policy

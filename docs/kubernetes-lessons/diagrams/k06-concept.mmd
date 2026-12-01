@@ -1,0 +1,6 @@
+flowchart TB
+  public["Public request"] --> listener["Ingress listener"]
+  listener --> app["Application route"]
+  listener --> operator["Operator route"]
+  app --> backend["Application backend"]
+  operator -->|"check operator access"| dashboard["Management backend"]

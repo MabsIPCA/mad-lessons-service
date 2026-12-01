@@ -1,0 +1,5 @@
+flowchart TB
+  source["Source pod"] --> egress["Source egress policy"]
+  egress --> flow["Connection protocol and port"]
+  flow --> ingress["Destination ingress policy"]
+  ingress --> destination["Destination pod"]

@@ -1,0 +1,6 @@
+flowchart TB
+  route["/api/goat4shell-unsafe/goatShell"] --> service["Service / mad4shell-unsafe"]
+  service --> pod["Pod / mad4shell-unsafe"]
+  pod --> header["X-API-Version is logged by Log4j 2.8.2"]
+  pod --> runtime["Container process: UID 0"]
+  pod --> setting["Security context: privileged true"]

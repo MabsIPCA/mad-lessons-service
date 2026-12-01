@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img">
+  <title>Workload security shield</title>
+  <rect width="64" height="64" rx="14" fill="#e8f1ff"/>
+  <g fill="none" stroke="#20529a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M32 13 47 19v12c0 10-6 16-15 21-9-5-15-11-15-21V19z"/><path d="m25 32 5 5 10-10"/></g>
+</svg>
