@@ -38,10 +38,17 @@ describe('AppController (e2e)', () => {
     await app?.close();
   });
 
-  it.each(['/', '/kubernetes-lessons/capabilities'])(
-    'protects GET %s',
-    (path) => {
-      return request(app.getHttpServer()).get(path).expect(401);
-    },
-  );
+  it.each([
+    '/',
+    '/kubernetes-lessons/capabilities',
+    '/kubernetes-lessons/labs/K01/defensive-review',
+  ])('protects GET %s', (path) => {
+    return request(app.getHttpServer()).get(path).expect(401);
+  });
+
+  it('requires authentication to verify a defensive review', () =>
+    request(app.getHttpServer())
+      .post('/kubernetes-lessons/labs/K01/defensive-review/verify')
+      .send({ answers: ['b', 'c'] })
+      .expect(401));
 });

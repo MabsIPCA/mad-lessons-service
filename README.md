@@ -17,8 +17,9 @@
 The MAD Lessons API serves training content and records learner progress. It uses
 PostgreSQL and Keycloak. The ten [Kubernetes lessons](docs/kubernetes-lessons/README.md)
 seed on startup and support live verification in Kubernetes deployments. Files
-under `Assets/lessons/oss` are source drafts. This service does not import them
-into the legacy lesson catalog.
+under `Assets/lessons/oss` are source drafts with companion
+[step-by-step exercises](docs/oss-lessons.md). The legacy lesson catalog uses a
+separate seed source.
 
 ## Installation
 

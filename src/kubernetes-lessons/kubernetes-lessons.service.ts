@@ -2,14 +2,23 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
   OnApplicationBootstrap,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { DataSource } from 'typeorm';
 import { readFileSync } from 'fs';
 import { get as httpGet } from 'http';
 import { request as httpsRequest } from 'https';
 import { connect } from 'net';
 import { kubernetesLessons } from './catalog';
+import { defensiveReviews } from './defensive-reviews';
+import {
+  defensiveReviewChecks,
+  ReviewChoiceId,
+  reviewChoiceIds,
+} from './defensive-review-checks';
 
 interface LessonContext {
   lesson_id: number;
@@ -55,6 +64,66 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
     return process.env.DEPLOYMENT_KIND === 'kubernetes';
   }
 
+  defensiveReview(rawCode: string) {
+    const code = rawCode.toUpperCase();
+    const lesson = kubernetesLessons.find((spec) => spec.code === code);
+    if (!lesson) throw new NotFoundException('Unknown Kubernetes lesson');
+
+    return {
+      code: lesson.code,
+      name: lesson.name,
+      evidenceKind: 'fixture',
+      ...defensiveReviews[lesson.code],
+      questions: defensiveReviewChecks[lesson.code].map(
+        ({ prompt, choices }) => ({
+          prompt,
+          choices: choices.map((label, index) => ({
+            id: reviewChoiceIds[index],
+            label,
+          })),
+        }),
+      ),
+    };
+  }
+
+  verifyDefensiveReview(
+    rawCode: string,
+    userId: string,
+    answers: ReviewChoiceId[],
+  ) {
+    const { code } = this.defensiveReview(rawCode);
+    const checks = defensiveReviewChecks[code];
+    if (answers.length !== checks.length) {
+      throw new BadRequestException(
+        'Submit one answer for every review question',
+      );
+    }
+
+    const results = checks.map(({ correct, feedback }, index) => ({
+      question: index + 1,
+      isCorrect: answers[index] === correct,
+      feedback,
+    }));
+
+    const isCorrect = results.every((result) => result.isCorrect);
+    return isCorrect
+      ? { code, isCorrect, results, flag: this.apiFlag(code, userId) }
+      : { code, isCorrect, results };
+  }
+
+  private apiFlag(code: string, userId: string): string {
+    if (!userId) throw new ForbiddenException('Learner identity is required');
+    const key = process.env.KUBERNETES_API_FLAG_SECRET;
+    if (!key || Buffer.byteLength(key) < 32) {
+      throw new ServiceUnavailableException('API flag signing is unavailable');
+    }
+
+    const signature = createHmac('sha256', key)
+      .update(JSON.stringify(['madgoat-kubernetes-api-flag-v1', code, userId]))
+      .digest('hex');
+    return `MADGOAT{API_${code}_${signature}}`;
+  }
+
   async onApplicationBootstrap(): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       let [category] = await manager.query(
@@ -91,7 +160,13 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
         );
         for (const [type, description, goal] of [
           [1, spec.introduction, ''],
-          [2, spec.challenge, spec.goal],
+          [
+            2,
+            `${spec.challenge}<h3>Defensive follow-up</h3><p>${
+              defensiveReviews[spec.code].prompt
+            }</p>`,
+            `${spec.goal} You can also submit a personal API flag earned in the defensive review.`,
+          ],
           [10, spec.conclusion, ''],
         ] as [number, string, string][]) {
           const [assessment] = await manager.query(
@@ -180,11 +255,6 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
   ): Promise<{ isCorrect: boolean }> {
     const context = await this.assessmentContext(assessmentId);
     if (!context || context.type !== 2) return { isCorrect: false };
-    if (!this.interactive) {
-      throw new ForbiddenException(
-        'Kubernetes labs are read-only in this deployment',
-      );
-    }
     if (
       !Array.isArray(answers) ||
       answers.length !== 1 ||
@@ -194,7 +264,24 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
     }
 
     const answer = answers[0].trim().toLowerCase();
-    const isCorrect = await this.verifyEvidence(context.code, answer);
+    const isApiFlag = answer.startsWith('madgoat{api_');
+    if (!isApiFlag && !this.interactive) {
+      throw new ForbiddenException(
+        'Live Kubernetes labs are read-only in this deployment',
+      );
+    }
+
+    let isCorrect: boolean;
+    if (isApiFlag) {
+      const match = /^madgoat\{api_(k\d{2})_[0-9a-f]{64}\}$/.exec(answer);
+      if (match?.[1] !== context.code.toLowerCase()) {
+        return { isCorrect: false };
+      }
+      const expected = this.apiFlag(context.code, userId).toLowerCase();
+      isCorrect = timingSafeEqual(Buffer.from(answer), Buffer.from(expected));
+    } else {
+      isCorrect = await this.verifyEvidence(context.code, answer);
+    }
     if (isCorrect) {
       await this.dataSource.transaction(async (manager) => {
         await manager.query(

@@ -10,14 +10,14 @@ introduction:
 assessment:
   first:
     type: multiple_choice
-    description: "Your team wants to adopt a library that handles data from untrusted sources. Which evidence best supports a decision to adopt it?"
-    goal: "Identify the evidence that supports an ongoing dependency security review."
+    description: "Your team needs a parser for untrusted data this sprint. Candidate A has many users but its current release is unsupported. Candidate B publishes supported releases and timely security fixes, but adopting it adds a transitive dependency. Which decision best handles the trade-off?"
+    goal: "Choose an adoption decision that addresses maintenance, deployment risk, and the added dependency."
     options:
-      - "A large number of stars and forks"
-      - "A supported release, a published reporting process, and a record of timely security fixes"
-      - "A long README and several code samples"
-    correctAnswer: "A supported release, a published reporting process, and a record of timely security fixes"
-    explanation: "Popularity and documentation can help you discover a library. A supported release and evidence of how the maintainers handle vulnerabilities tell you more about how your team can use and maintain it safely."
+      - "Adopt A because wide usage compensates for the unsupported release."
+      - "Review B and its added dependency, pin the approved versions, and assign an owner to monitor fixes."
+      - "Adopt B immediately and exclude the transitive dependency from the review."
+    correctAnswer: "Review B and its added dependency, pin the approved versions, and assign an owner to monitor fixes."
+    explanation: "B provides stronger maintenance evidence. Reviewing the transitive dependency closes a gap in the adoption decision, and a named owner turns the initial review into ongoing maintenance."
     hints:
       - "Look for evidence that describes what happens after a security flaw is reported."
 

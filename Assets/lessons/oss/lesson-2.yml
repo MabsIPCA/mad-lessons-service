@@ -10,14 +10,14 @@ introduction:
 assessment:
   first:
     type: multiple_choice
-    description: "Two registries offer packages with nearly identical names. Which is the best first step before you install one?"
-    goal: "Trace the package back to the intended project and publisher."
+    description: "A project's official documentation points to package A. Your company's mirror serves package B under similar coordinates and claims it is an equivalent rebuild. The build record is missing and the mirror is normally required. How should you proceed?"
+    goal: "Use source and build evidence to decide whether the mirror copy can be approved."
     options:
-      - "Install the package with the higher version number"
-      - "Pick the registry with the shorter download time"
-      - "Follow the official project's package link and verify the registry and publisher"
-    correctAnswer: "Follow the official project's package link and verify the registry and publisher"
-    explanation: "The official project establishes the expected package coordinates. Publisher and provenance checks provide additional evidence that the registry entry is the intended artifact."
+      - "Approve B because the name and version are similar."
+      - "Take A directly from the public registry without checking the mirror policy."
+      - "Confirm the expected upstream artifact and request a build record or verified mirror copy before approval."
+    correctAnswer: "Confirm the expected upstream artifact and request a build record or verified mirror copy before approval."
+    explanation: "The official source establishes the expected artifact. A mirror record or equivalent evidence must connect the approved upstream source to the artifact your team will actually install."
     hints:
       - "Start from a source the project controls."
 

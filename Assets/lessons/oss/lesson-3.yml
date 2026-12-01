@@ -10,14 +10,14 @@ introduction:
 assessment:
   first:
     type: multiple_choice
-    description: "You plan to ship a product that bundles a modified open-source library. What should the release checklist include?"
-    goal: "Identify the obligations that apply to the component and the planned distribution."
+    description: "Your product ships a modified library and several transitive components. Your inventory includes the library's license but one bundled dependency has no recorded license. The release deadline is tomorrow. What should the release owner do?"
+    goal: "Choose a release decision that accounts for known notices and the unresolved bundled component."
     options:
-      - "Check the component's exact license and include any required notices and source materials"
-      - "Use the license shown in your own repository for every component"
-      - "Assume the component is unrestricted because its source is public"
-    correctAnswer: "Check the component's exact license and include any required notices and source materials"
-    explanation: "Check the license for the version you distribute and record the obligations that apply. Some licenses require attribution or notices, and others may require offering corresponding source under specified conditions."
+      - "Verify each bundled license, prepare required materials, and resolve or remove the unknown component before shipping."
+      - "Ship with the modified library's notices and review the transitive components after release."
+      - "Apply the product's license to the whole dependency inventory."
+    correctAnswer: "Verify each bundled license, prepare required materials, and resolve or remove the unknown component before shipping."
+    explanation: "Review the components and versions actually shipped. Document applicable obligations and give the unresolved component a clear disposition before release."
     hints:
       - "Review the license text for the component and how your team distributes it."
 
