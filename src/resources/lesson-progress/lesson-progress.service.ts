@@ -16,17 +16,20 @@ export class LessonProgressService {
   // TODO: Validate that the user is not able to create an assessment progress for an assessment that does not exist
   // TODO: Validate that the user is not able to create an assessment progress for an assessment that is not assigned to them
 
-  create(createLessonProgressDto: CreateLessonProgressDto) {
-    const newLessonProgress = this.userLessonProgressRepository.create(
-      createLessonProgressDto,
-    );
+  create({ lesson_id, status }: CreateLessonProgressDto, userId: string) {
+    const newLessonProgress = this.userLessonProgressRepository.create({
+      lesson_id,
+      status,
+      user_id: userId,
+    });
     return this.userLessonProgressRepository.save(newLessonProgress);
   }
 
-  findOne(id: number) {
+  findOne(id: number, userId: string) {
     return this.userLessonProgressRepository.findOne({
       where: {
         id,
+        user_id: userId,
       },
     });
   }
@@ -41,10 +44,14 @@ export class LessonProgressService {
       .getOne();
   }
 
-  async update(id: number, updateLessonProgressDto: UpdateLessonProgressDto) {
+  update(
+    id: number,
+    userId: string,
+    { lesson_id, status }: UpdateLessonProgressDto,
+  ) {
     return this.userLessonProgressRepository.update(
-      id,
-      updateLessonProgressDto,
+      { id, user_id: userId },
+      { lesson_id, status },
     );
   }
 

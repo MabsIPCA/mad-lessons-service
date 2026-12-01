@@ -1,5 +1,5 @@
 import { LessonStatus } from '../../../models/user-lesson-progress/user-lesson-progress.interface';
-import { IsNotEmpty, IsNumber, IsString } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class CreateLessonProgressDto {
   @IsNumber()
@@ -7,8 +7,8 @@ export class CreateLessonProgressDto {
   lesson_id: number;
 
   @IsString()
-  @IsNotEmpty()
-  user_id: string;
+  @IsOptional()
+  user_id?: string;
 
   @IsNumber()
   @IsNotEmpty()

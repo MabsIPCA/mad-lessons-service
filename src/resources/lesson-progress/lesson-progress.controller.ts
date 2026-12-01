@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Param,
   ParseIntPipe,
@@ -13,7 +14,11 @@ import {
 import { LessonProgressService } from './lesson-progress.service';
 import { CreateLessonProgressDto } from './dto/create-lesson-progress.dto';
 import { UpdateLessonProgressDto } from './dto/update-lesson-progress.dto';
-import { RoleMatchingMode, Roles } from 'nest-keycloak-connect';
+import {
+  AuthenticatedUser,
+  RoleMatchingMode,
+  Roles,
+} from 'nest-keycloak-connect';
 import { KubernetesLessonsService } from '../../kubernetes-lessons/kubernetes-lessons.service';
 
 @Controller('lesson-progress')
@@ -23,27 +28,36 @@ export class LessonProgressController {
     private readonly kubernetesLessons: KubernetesLessonsService,
   ) {}
 
-  @UsePipes(ValidationPipe)
+  @UsePipes(new ValidationPipe({ whitelist: true }))
   @Post()
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
-  async create(@Body() createLessonProgressDto: CreateLessonProgressDto) {
-    await this.kubernetesLessons.assertLegacyLessonWrite(createLessonProgressDto.lesson_id);
-    return this.lessonProgressService.create(createLessonProgressDto);
+  async create(
+    @Body() createLessonProgressDto: CreateLessonProgressDto,
+    @AuthenticatedUser() user: { sub: string },
+  ) {
+    await this.kubernetesLessons.assertLegacyLessonWrite(
+      createLessonProgressDto.lesson_id,
+    );
+    return this.lessonProgressService.create(createLessonProgressDto, user.sub);
   }
 
   @Get(':id')
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.lessonProgressService.findOne(id);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @AuthenticatedUser() user: { sub: string },
+  ) {
+    return this.lessonProgressService.findOne(id, user.sub);
   }
 
-  // TODO: Validate SSRF
   @Get('user/:userId/lesson/:lessonId')
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
   findLessonProgressByUserId(
     @Param('userId') userId: string,
     @Param('lessonId', ParseIntPipe) lessonId: number,
+    @AuthenticatedUser() user: { sub: string },
   ) {
+    if (userId !== user.sub) throw new ForbiddenException();
     return this.lessonProgressService.findLessonProgressByUserId(
       userId,
       lessonId,
@@ -51,14 +65,22 @@ export class LessonProgressController {
   }
 
   @Patch(':id')
+  @UsePipes(new ValidationPipe({ whitelist: true }))
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() updateLessonProgressDto: UpdateLessonProgressDto,
+    @AuthenticatedUser() user: { sub: string },
   ) {
-    await this.kubernetesLessons.assertLegacyLessonProgressWrite(+id);
-    await this.kubernetesLessons.assertLegacyLessonWrite(updateLessonProgressDto.lesson_id);
-    return this.lessonProgressService.update(+id, updateLessonProgressDto);
+    await this.kubernetesLessons.assertLegacyLessonProgressWrite(id, user.sub);
+    await this.kubernetesLessons.assertLegacyLessonWrite(
+      updateLessonProgressDto.lesson_id,
+    );
+    return this.lessonProgressService.update(
+      id,
+      user.sub,
+      updateLessonProgressDto,
+    );
   }
 
   @Delete(':id')

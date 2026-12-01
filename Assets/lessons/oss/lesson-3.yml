@@ -1,46 +1,30 @@
-name: Licensing Noncompliance
-description: Open source software is often not secure. Open source software is often not well maintained. Open source software is often not well documented. Open source software is often not well tested.
+name: "Licensing Noncompliance"
+description: "Identify and satisfy license obligations when distributing open-source components."
 image:
   - src: images/lessons.svg
-  - alt: A screenshot of the GitHub repository for the open source project, “The Linux Kernel.” The repository has 1,000 stars and 1,000 forks. The repository has 1,000 stars and 1,000 forks.
+  - alt: Lesson icon
 
 introduction:
-  description:
-    When it comes to security, open source code varies widely. Some projects, like the Linux kernel, maintain very high security standards (but still sometimes let vulnerabilities slip by). On the other hand, there are any number of tools on GitHub that don’t set the bar so high. Open source software can be quite secure—but sometimes, it’s not very secure at all.
-    This inconsistency presents a challenge for developers because they need to vet the security of third-party open source code case by case. Although open source advocates like to claim that “many eyeballs make all bugs shallow” and the community is likely to quickly discover and fix vulnerabilities, the number of eyes on a given open source codebase can vary significantly. The less attention an open source project gets and the less experienced its developers, the more likely it is to have low security standards.
-
-  image:
-    - src: images/lessons.svg
-    - alt: A screenshot of the GitHub repository for the open source project, “The Linux Kernel.” The repository has 1,000 stars and 1,000 forks. The repository has 1,000 stars and 1,000 forks.
-    - caption: The Linux Kernel has 1,000 stars and 1,000 forks on GitHub.
-
+  description: "License obligations depend on the component's license and how your project uses or distributes it. Keep an inventory of direct and transitive dependencies and review applicable obligations before release."
 
 assessment:
   first:
     type: multiple_choice
-    description: An e-commerce platform for online stores (shops) provides a listing page with the revenue charts for their hosted shops. Inspecting the browser requests, an attacker can identify the API endpoints used as a data source for those charts and their pattern /shops/{shopName}/revenue_data.json. Using another API endpoint, the attacker can get the list of all hosted shop names. With a simple script to manipulate the names in the list, replacing {shopName} in the URL, the attacker gains access to the sales data of thousands of e-commerce stores.
-    goal: List of all hosted shop names. With a simple script to manipulate the names in the list, replacing {shopName} in the URL, the attacker gains access to the sales data of thousands of e-commerce stores.
-    correctAnswer: https://www.example.com/shops/{shopName}/revenue_data.json
-    explanation: Open source software is often not well documented. Open source software is often not secure. Open source software is often not well maintained. Open source software is often not well tested.
-
+    description: "You plan to ship a product that bundles a modified open-source library. What should the release checklist include?"
+    goal: "Identify the obligations that apply to the component and the planned distribution."
+    options:
+      - "Check the component's exact license and include any required notices and source materials"
+      - "Use the license shown in your own repository for every component"
+      - "Assume the component is unrestricted because its source is public"
+    correctAnswer: "Check the component's exact license and include any required notices and source materials"
+    explanation: "Check the license for the version you distribute and record the obligations that apply. Some licenses require attribution or notices, and others may require offering corresponding source under specified conditions."
     hints:
-      - Open source software is often not secure.
-      - Open source software is often not well maintained.
-      - Open source software is often not well documented.
-      - Open source software is often not well tested.
-
+      - "Review the license text for the component and how your team distributes it."
 
 summary:
-  description:
-    Open source software is often not secure. Open source software is often not well maintained. Open source software is often not well documented. Open source software is often not well tested.
-
+  description: "Check the license for the version you distribute and record the obligations that apply. Some licenses require attribution or notices, and others may require offering corresponding source under specified conditions."
   image:
-    - src: /images/lessons/oss/lesson_1/oss_lesson_1.png
-    - alt: A screenshot of the GitHub repository for the open source project, “The Linux Kernel.” The repository has 1,000 stars and 1,000 forks. The repository has 1,000 stars and 1,000 forks.
-    - caption: The Linux Kernel has 1,000 stars and 1,000 forks on GitHub.
-
+    - src: images/lessons.svg
+    - alt: Lesson icon
   conclusion:
-    - Open source software is often not secure.
-    - Open source software is often not well maintained.
-    - Open source software is often not well documented.
-    - Open source software is often not well tested.
+    - "Identify and satisfy license obligations when distributing open-source components."

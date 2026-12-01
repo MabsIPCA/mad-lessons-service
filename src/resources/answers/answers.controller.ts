@@ -14,7 +14,11 @@ import {
 import { AnswersService } from './answers.service';
 import { CreateAnswerDto } from './dto/create-answer.dto';
 import { UpdateAnswerDto } from './dto/update-answer.dto';
-import { AuthenticatedUser, RoleMatchingMode, Roles } from 'nest-keycloak-connect';
+import {
+  AuthenticatedUser,
+  RoleMatchingMode,
+  Roles,
+} from 'nest-keycloak-connect';
 import { validateAnswersDto } from './dto/validate-answers.dto';
 import { KubernetesLessonsService } from '../../kubernetes-lessons/kubernetes-lessons.service';
 
@@ -48,8 +52,12 @@ export class AnswersController {
 
   @Get(':id')
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
-  findOne(@Param('id') id: string) {
-    return this.answersService.findOne(+id);
+  async findOne(
+    @Param('assessment', ParseIntPipe) assessmentId: number,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    await this.kubernetesLessons.assertLegacyAssessmentWrite(assessmentId);
+    return this.answersService.findOne(assessmentId, id);
   }
 
   @UsePipes(ValidationPipe)
@@ -74,7 +82,11 @@ export class AnswersController {
     @AuthenticatedUser() user: any,
   ) {
     if (await this.kubernetesLessons.assessmentContext(assessmentId)) {
-      return this.kubernetesLessons.verify(assessmentId, user.sub, body.answers);
+      return this.kubernetesLessons.verify(
+        assessmentId,
+        user.sub,
+        body.answers,
+      );
     }
     return this.answersService.validateAnswers(assessmentId, body);
   }

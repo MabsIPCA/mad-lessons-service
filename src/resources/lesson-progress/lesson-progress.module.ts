@@ -8,7 +8,10 @@ import { KubernetesLessonsModule } from '../../kubernetes-lessons/kubernetes-les
 @Module({
   controllers: [LessonProgressController],
   providers: [LessonProgressService],
-  imports: [TypeOrmModule.forFeature([UserLessonProgressEntity]), KubernetesLessonsModule],
+  imports: [
+    TypeOrmModule.forFeature([UserLessonProgressEntity]),
+    KubernetesLessonsModule,
+  ],
   exports: [LessonProgressService],
 })
 export class LessonProgressModule {}

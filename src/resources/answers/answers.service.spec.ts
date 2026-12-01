@@ -11,6 +11,7 @@ describe('AnswersService', () => {
   beforeEach(async () => {
     answerRepositoryMock = {
       createQueryBuilder: jest.fn(() => answerRepositoryMock),
+      addSelect: jest.fn(() => answerRepositoryMock),
       where: jest.fn(() => answerRepositoryMock),
       orderBy: jest.fn(() => answerRepositoryMock),
       getOne: jest.fn(),

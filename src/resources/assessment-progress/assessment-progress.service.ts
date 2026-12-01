@@ -20,32 +20,38 @@ export class AssessmentProgressService {
   // TODO: Validate that the user is not able to create an assessment progress for an assessment that is not assigned to them
 
   async create(
-    createAssessmentProgressDto: CreateAssessmentProgressDto,
+    { assessment_id, status }: CreateAssessmentProgressDto,
     userId: string,
   ) {
     const newAssessmentProgress = this.assessmentProgressRepository.create({
-      ...createAssessmentProgressDto,
+      assessment_id,
+      status,
       user_id: userId,
     });
     return this.assessmentProgressRepository.save(newAssessmentProgress);
   }
 
-  findAll() {
-    return this.assessmentProgressRepository.find();
+  findAll(userId: string) {
+    return this.assessmentProgressRepository.findBy({ user_id: userId });
   }
 
-  findOne(id: number) {
+  findOne(id: number, userId: string) {
     return this.assessmentProgressRepository.findOne({
       where: {
         id,
+        user_id: userId,
       },
     });
   }
 
-  update(id: number, updateAssessmentProgressDto: UpdateAssessmentProgressDto) {
+  update(
+    id: number,
+    userId: string,
+    { assessment_id, status }: UpdateAssessmentProgressDto,
+  ) {
     return this.assessmentProgressRepository.update(
-      id,
-      updateAssessmentProgressDto,
+      { id, user_id: userId },
+      { assessment_id, status },
     );
   }
 

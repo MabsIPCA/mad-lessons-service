@@ -76,7 +76,13 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
         if (!lesson) {
           [lesson] = await manager.query(
             'INSERT INTO lesson (category_id, name, description, image_src, image_alt) VALUES ($1, $2, $3, $4, $5) RETURNING id',
-            [category.id, spec.name, spec.description, 'images/lessons.svg', 'Kubernetes lesson icon'],
+            [
+              category.id,
+              spec.name,
+              spec.description,
+              'images/lessons.svg',
+              'Kubernetes lesson icon',
+            ],
           );
         }
         await manager.query(
@@ -130,38 +136,60 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
   }
 
   async assertLegacyAssessmentWrite(assessmentId?: number): Promise<void> {
-    if (assessmentId && await this.assessmentContext(assessmentId)) {
-      throw new ForbiddenException('Kubernetes lesson progress is awarded by the lab verifier');
+    if (assessmentId && (await this.assessmentContext(assessmentId))) {
+      throw new ForbiddenException(
+        'Kubernetes lesson progress is awarded by the lab verifier',
+      );
     }
   }
 
   async assertLegacyLessonWrite(lessonId?: number): Promise<void> {
-    if (lessonId && await this.lessonContext(lessonId)) {
-      throw new ForbiddenException('Kubernetes lesson progress is awarded by the lab verifier');
+    if (lessonId && (await this.lessonContext(lessonId))) {
+      throw new ForbiddenException(
+        'Kubernetes lesson progress is awarded by the lab verifier',
+      );
     }
   }
 
-  async assertLegacyAssessmentProgressWrite(progressId: number): Promise<void> {
+  async assertLegacyAssessmentProgressWrite(
+    progressId: number,
+    userId: string,
+  ): Promise<void> {
     const [row] = await this.dataSource.query(
-      'SELECT assessment_id FROM user_assessment_progress WHERE id = $1', [progressId],
+      'SELECT assessment_id FROM user_assessment_progress WHERE id = $1 AND user_id = $2',
+      [progressId, userId],
     );
     await this.assertLegacyAssessmentWrite(row?.assessment_id);
   }
 
-  async assertLegacyLessonProgressWrite(progressId: number): Promise<void> {
+  async assertLegacyLessonProgressWrite(
+    progressId: number,
+    userId: string,
+  ): Promise<void> {
     const [row] = await this.dataSource.query(
-      'SELECT lesson_id FROM user_lesson_progress WHERE id = $1', [progressId],
+      'SELECT lesson_id FROM user_lesson_progress WHERE id = $1 AND user_id = $2',
+      [progressId, userId],
     );
     await this.assertLegacyLessonWrite(row?.lesson_id);
   }
 
-  async verify(assessmentId: number, userId: string, answers: string[]): Promise<{ isCorrect: boolean }> {
+  async verify(
+    assessmentId: number,
+    userId: string,
+    answers: string[],
+  ): Promise<{ isCorrect: boolean }> {
     const context = await this.assessmentContext(assessmentId);
     if (!context || context.type !== 2) return { isCorrect: false };
     if (!this.interactive) {
-      throw new ForbiddenException('Kubernetes labs are read-only in this deployment');
+      throw new ForbiddenException(
+        'Kubernetes labs are read-only in this deployment',
+      );
     }
-    if (!Array.isArray(answers) || answers.length !== 1 || typeof answers[0] !== 'string') {
+    if (
+      !Array.isArray(answers) ||
+      answers.length !== 1 ||
+      typeof answers[0] !== 'string'
+    ) {
       return { isCorrect: false };
     }
 
@@ -193,13 +221,17 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
     revealFlag = false,
   ): Promise<Record<string, unknown>> {
     if (!this.interactive) {
-      throw new ForbiddenException('Kubernetes labs are read-only in this deployment');
+      throw new ForbiddenException(
+        'Kubernetes labs are read-only in this deployment',
+      );
     }
 
     const code = rawCode.toUpperCase();
     const expected = explorationRequests[code];
     if (!expected || action !== expected.action || target !== expected.target) {
-      throw new BadRequestException('Unknown exploration action or target for this lesson');
+      throw new BadRequestException(
+        'Unknown exploration action or target for this lesson',
+      );
     }
 
     switch (code) {
@@ -229,7 +261,12 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
             : undefined;
         const vulnerable = marker === kubernetesLessonFlags.K02;
         return this.explorationResult(
-          { secret: target, readable: !!secret, markerPresent: !!marker, vulnerable },
+          {
+            secret: target,
+            readable: !!secret,
+            markerPresent: !!marker,
+            vulnerable,
+          },
           revealFlag && vulnerable ? marker : undefined,
         );
       }
@@ -277,8 +314,7 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
             )
           : null;
         const flag = canary?.data?.flag;
-        const vulnerable =
-          admitted && flag === kubernetesLessonFlags.K04;
+        const vulnerable = admitted && flag === kubernetesLessonFlags.K04;
         return this.explorationResult(
           { dryRun: true, privileged: true, admitted, vulnerable },
           revealFlag && vulnerable ? flag : undefined,
@@ -292,8 +328,7 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
             )
           : null;
         const flag = service?.metadata?.annotations?.['io.mad.flag/k05'];
-        const vulnerable =
-          reachable && flag === kubernetesLessonFlags.K05;
+        const vulnerable = reachable && flag === kubernetesLessonFlags.K05;
         return this.explorationResult(
           { service: target, reachable, vulnerable },
           revealFlag && vulnerable ? flag : undefined,
@@ -306,14 +341,18 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
         const flag = route?.metadata?.annotations?.['io.mad.flag/k06'];
         const entryPoints: string[] = route?.spec?.entryPoints ?? [];
         const routes: any[] = route?.spec?.routes ?? [];
-        const publicEntryPoint = entryPoints.some((entryPoint) =>
-          entryPoint === 'web' || entryPoint === 'websecure',
+        const publicEntryPoint = entryPoints.some(
+          (entryPoint) => entryPoint === 'web' || entryPoint === 'websecure',
         );
-        const unauthenticatedDashboard = routes.some((candidate) =>
-          candidate?.services?.some((service: any) => service.name === 'api@internal') &&
-          !candidate?.middlewares?.length,
+        const unauthenticatedDashboard = routes.some(
+          (candidate) =>
+            candidate?.services?.some(
+              (service: any) => service.name === 'api@internal',
+            ) && !candidate?.middlewares?.length,
         );
-        const exposed = publicEntryPoint && unauthenticatedDashboard &&
+        const exposed =
+          publicEntryPoint &&
+          unauthenticatedDashboard &&
           flag === kubernetesLessonFlags.K06;
         return this.explorationResult(
           {
@@ -334,7 +373,10 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
         const status = node
           ? await this.anonymousKubeletStatus(node.address)
           : 0;
-        return { observations: { anonymous: true, status }, proof: String(status) };
+        return {
+          observations: { anonymous: true, status },
+          proof: String(status),
+        };
       }
       case 'K08': {
         const marker = (
@@ -354,17 +396,17 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
           '/apis/apps/v1/namespaces/default/deployments/profile',
         );
         const serviceAccount = (deployment: any) =>
-          deployment?.spec?.template?.spec?.serviceAccountName ?? 'default';
+          deployment?.spec?.template?.spec
+            ? deployment.spec.template.spec.serviceAccountName || 'default'
+            : null;
         const identities = {
           lesson: serviceAccount(lesson),
           profile: serviceAccount(profile),
         };
         const shared =
           identities.lesson === 'default' && identities.profile === 'default';
-        const lessonFlag =
-          lesson?.metadata?.annotations?.['io.mad.flag/k09'];
-        const profileFlag =
-          profile?.metadata?.annotations?.['io.mad.flag/k09'];
+        const lessonFlag = lesson?.metadata?.annotations?.['io.mad.flag/k09'];
+        const profileFlag = profile?.metadata?.annotations?.['io.mad.flag/k09'];
         const vulnerable =
           shared &&
           lessonFlag === kubernetesLessonFlags.K09 &&
@@ -379,9 +421,17 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
         const apiServer = pods?.items?.find((pod: any) =>
           pod.metadata?.name?.startsWith('kube-apiserver-'),
         );
-        const command: string[] = apiServer?.spec?.containers?.[0]?.command ?? [];
-        const auditPolicyConfigured = command.some((arg) =>
-          arg.startsWith('--audit-policy-file='),
+        const container = apiServer?.spec?.containers?.[0];
+        const command: string[] = [
+          ...(container?.command ?? []),
+          ...(container?.args ?? []),
+        ];
+        const auditPolicyConfigured = command.some(
+          (arg, index) =>
+            /^--audit-policy-file=.+/.test(arg) ||
+            (arg === '--audit-policy-file' &&
+              Boolean(command[index + 1]) &&
+              !command[index + 1].startsWith('-')),
         );
         const vulnerable = !!apiServer && !auditPolicyConfigured;
         const canary = vulnerable
@@ -408,11 +458,17 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
 
   private async verifyEvidence(code: string, answer: string): Promise<boolean> {
     const request = explorationRequests[code];
-    const expectedProof = code === 'K07' ? '200' : kubernetesLessonFlags[code]?.toLowerCase();
+    const expectedProof =
+      code === 'K07' ? '200' : kubernetesLessonFlags[code]?.toLowerCase();
     if (!request || !expectedProof || answer !== expectedProof) return false;
 
     try {
-      const result = await this.explore(code, request.action, request.target, true);
+      const result = await this.explore(
+        code,
+        request.action,
+        request.target,
+        true,
+      );
       if (code === 'K07') {
         return result.proof === expectedProof;
       }
@@ -430,34 +486,58 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
     return flag ? { observations, flag } : { observations };
   }
 
-  private apiJson(path: string, method = 'GET', body?: object): Promise<any | null> {
+  private apiJson(
+    path: string,
+    method = 'GET',
+    body?: object,
+  ): Promise<any | null> {
     return new Promise((resolve) => {
       let token: string;
       let ca: Buffer;
       try {
-        token = readFileSync('/var/run/secrets/kubernetes.io/serviceaccount/token', 'utf8');
-        ca = readFileSync('/var/run/secrets/kubernetes.io/serviceaccount/ca.crt');
+        token = readFileSync(
+          '/var/run/secrets/kubernetes.io/serviceaccount/token',
+          'utf8',
+        );
+        ca = readFileSync(
+          '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt',
+        );
       } catch {
         resolve(null);
         return;
       }
       const payload = body ? JSON.stringify(body) : undefined;
-      const req = httpsRequest({
-        hostname: process.env.KUBERNETES_SERVICE_HOST,
-        port: Number(process.env.KUBERNETES_SERVICE_PORT || 443),
-        path,
-        method,
-        ca,
-        timeout: 5000,
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(payload ? { 'Content-Length': Buffer.byteLength(payload) } : {}) },
-      }, (response) => {
-        let data = '';
-        response.on('data', (chunk) => { data += chunk; });
-        response.on('end', () => {
-          if ((response.statusCode ?? 500) >= 300) return resolve(null);
-          try { resolve(JSON.parse(data)); } catch { resolve(null); }
-        });
-      });
+      const req = httpsRequest(
+        {
+          hostname: process.env.KUBERNETES_SERVICE_HOST,
+          port: Number(process.env.KUBERNETES_SERVICE_PORT || 443),
+          path,
+          method,
+          ca,
+          timeout: 5000,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            ...(payload
+              ? { 'Content-Length': Buffer.byteLength(payload) }
+              : {}),
+          },
+        },
+        (response) => {
+          let data = '';
+          response.on('data', (chunk) => {
+            data += chunk;
+          });
+          response.on('end', () => {
+            if ((response.statusCode ?? 500) >= 300) return resolve(null);
+            try {
+              resolve(JSON.parse(data));
+            } catch {
+              resolve(null);
+            }
+          });
+        },
+      );
       req.on('timeout', () => req.destroy());
       req.on('error', () => resolve(null));
       if (payload) req.write(payload);
@@ -469,18 +549,34 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
     return new Promise((resolve) => {
       const socket = connect({ host, port });
       socket.setTimeout(3000);
-      socket.once('connect', () => { socket.destroy(); resolve(true); });
-      socket.once('timeout', () => { socket.destroy(); resolve(false); });
+      socket.once('connect', () => {
+        socket.destroy();
+        resolve(true);
+      });
+      socket.once('timeout', () => {
+        socket.destroy();
+        resolve(false);
+      });
       socket.once('error', () => resolve(false));
     });
   }
 
   private anonymousKubeletStatus(host: string): Promise<number> {
     return new Promise((resolve) => {
-      const req = httpsRequest({ hostname: host, port: 10250, path: '/pods', method: 'GET', rejectUnauthorized: false, timeout: 5000 }, (response) => {
-        response.resume();
-        resolve(response.statusCode ?? 0);
-      });
+      const req = httpsRequest(
+        {
+          hostname: host,
+          port: 10250,
+          path: '/pods',
+          method: 'GET',
+          rejectUnauthorized: false,
+          timeout: 5000,
+        },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode ?? 0);
+        },
+      );
       req.on('timeout', () => req.destroy());
       req.on('error', () => resolve(0));
       req.end();
@@ -491,8 +587,12 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
     return new Promise((resolve) => {
       const req = httpGet(url, { timeout: 3000 }, (response) => {
         let data = '';
-        response.on('data', (chunk) => { data += chunk; });
-        response.on('end', () => resolve(response.statusCode === 200 ? data : null));
+        response.on('data', (chunk) => {
+          data += chunk;
+        });
+        response.on('end', () =>
+          resolve(response.statusCode === 200 ? data : null),
+        );
       });
       req.on('timeout', () => req.destroy());
       req.on('error', () => resolve(null));

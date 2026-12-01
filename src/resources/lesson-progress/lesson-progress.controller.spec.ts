@@ -3,6 +3,7 @@ import { LessonProgressController } from './lesson-progress.controller';
 import { LessonProgressService } from './lesson-progress.service';
 import { UserLessonProgressEntity } from '../../models/user-lesson-progress/user-lesson-progress.entity';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { KubernetesLessonsService } from '../../kubernetes-lessons/kubernetes-lessons.service';
 
 describe('LessonProgressController', () => {
   let controller: LessonProgressController;
@@ -13,6 +14,7 @@ describe('LessonProgressController', () => {
       controllers: [LessonProgressController],
       providers: [
         LessonProgressService,
+        { provide: KubernetesLessonsService, useValue: {} },
         {
           provide: getRepositoryToken(UserLessonProgressEntity),
           useValue: {},

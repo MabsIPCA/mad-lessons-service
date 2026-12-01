@@ -14,10 +14,18 @@
 
 ## Description
 
+The MAD Lessons API serves training content and records learner progress. It uses
+PostgreSQL and Keycloak. The ten [Kubernetes lessons](docs/kubernetes-lessons/README.md)
+seed on startup and support live verification in Kubernetes deployments. Files
+under `Assets/lessons/oss` are source drafts. This service does not import them
+into the legacy lesson catalog.
+
 ## Installation
 
+Use Yarn Classic and the committed `yarn.lock` for local builds and CI.
+
 ```bash
-$ yarn install
+$ yarn install --frozen-lockfile
 ```
 
 ## Running the app

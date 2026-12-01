@@ -22,12 +22,14 @@ export class AnswersService {
     return this.answerRepository.find();
   }
 
-  findOne(id: number) {
-    return this.answerRepository.findOne({
-      where: {
+  findOne(assessmentId: number, id: number) {
+    return this.answerRepository
+      .createQueryBuilder('answer')
+      .where('answer.assessment_id = :assessmentId AND answer.id = :id', {
+        assessmentId,
         id,
-      },
-    });
+      })
+      .getOne();
   }
 
   update(id: number, updateAnswerDto: UpdateAnswerDto) {
@@ -52,11 +54,12 @@ export class AnswersService {
   ) {
     const answerFromDB = await this.answerRepository
       .createQueryBuilder('answer')
+      .addSelect('answer.correct_answers')
       .where('answer.assessment_id = :assessmentId', { assessmentId })
       .orderBy('answer.id', 'ASC')
       .getOne();
 
-    if (!answerFromDB) {
+    if (!answerFromDB?.correct_answers) {
       Logger.error(
         `Answer not found for the provided assessment ${assessmentId}`,
       );

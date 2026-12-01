@@ -20,7 +20,7 @@ export class AnswerEntity implements IAnswer {
   @Column({ type: 'text' })
   description: string;
 
-  @Column('text', { array: true, default: '{}', nullable: true })
+  @Column('text', { array: true, default: '{}', nullable: true, select: false })
   correct_answers: string[];
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })

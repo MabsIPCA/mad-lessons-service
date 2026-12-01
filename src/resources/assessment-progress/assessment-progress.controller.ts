@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   Logger,
   Param,
@@ -30,15 +31,16 @@ export class AssessmentProgressController {
   ) {}
 
   // TODO: Validate that we cannot update the same assessment twice
-  // TODO: Remove the userID from the body and use the authenticated user instead
-  @UsePipes(ValidationPipe)
+  @UsePipes(new ValidationPipe({ whitelist: true }))
   @Post()
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
   async create(
     @Body() createAssessmentProgressDto: CreateAssessmentProgressDto,
     @AuthenticatedUser() user: any,
   ) {
-    await this.kubernetesLessons.assertLegacyAssessmentWrite(createAssessmentProgressDto.assessment_id);
+    await this.kubernetesLessons.assertLegacyAssessmentWrite(
+      createAssessmentProgressDto.assessment_id,
+    );
     const createdProgress = await this.assessmentProgressService.create(
       createAssessmentProgressDto,
       user.sub,
@@ -60,26 +62,37 @@ export class AssessmentProgressController {
 
   @Get()
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
-  findAll() {
-    return this.assessmentProgressService.findAll();
+  findAll(@AuthenticatedUser() user: { sub: string }) {
+    return this.assessmentProgressService.findAll(user.sub);
   }
 
   @Get(':id')
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
-  findOne(@Param('id', ParseIntPipe) id: string) {
-    return this.assessmentProgressService.findOne(+id);
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @AuthenticatedUser() user: { sub: string },
+  ) {
+    return this.assessmentProgressService.findOne(id, user.sub);
   }
 
   @Patch(':id')
+  @UsePipes(new ValidationPipe({ whitelist: true }))
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
   async update(
-    @Param('id', ParseIntPipe) id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() updateAssessmentProgressDto: UpdateAssessmentProgressDto,
+    @AuthenticatedUser() user: { sub: string },
   ) {
-    await this.kubernetesLessons.assertLegacyAssessmentProgressWrite(+id);
-    await this.kubernetesLessons.assertLegacyAssessmentWrite(updateAssessmentProgressDto.assessment_id);
+    await this.kubernetesLessons.assertLegacyAssessmentProgressWrite(
+      id,
+      user.sub,
+    );
+    await this.kubernetesLessons.assertLegacyAssessmentWrite(
+      updateAssessmentProgressDto.assessment_id,
+    );
     return this.assessmentProgressService.update(
-      +id,
+      id,
+      user.sub,
       updateAssessmentProgressDto,
     );
   }
@@ -89,7 +102,9 @@ export class AssessmentProgressController {
   findAssessmentProgressByUserId(
     @Param('userId') userId: string,
     @Param('assessmentId', ParseIntPipe) assessmentId: number,
+    @AuthenticatedUser() user: { sub: string },
   ) {
+    if (userId !== user.sub) throw new ForbiddenException();
     return this.assessmentProgressService.findAssessmentProgressByUserId(
       userId,
       assessmentId,
