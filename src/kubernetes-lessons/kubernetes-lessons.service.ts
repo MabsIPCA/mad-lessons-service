@@ -175,18 +175,15 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
                 `<dt><strong>${label}</strong></dt><dd>${observation}</dd>`,
             )
             .join('')}</dl>`,
-          '<h3>Decisions</h3>',
-          `<ol>${defensiveReviewChecks[spec.code]
-            .map(
-              ({ prompt, choices }) =>
-                `<li><p>${prompt}</p><ol type="a">${choices
-                  .map((choice) => `<li>${choice}</li>`)
-                  .join('')}</ol></li>`,
-            )
-            .join('')}</ol>`,
           `<h3>Hint</h3><p>${spec.hint}</p>`,
           spec.liveAssessment
             ? `<h3>Live lab</h3><p>${spec.liveAssessment.evidence}</p>${
+                ['K01', 'K02', 'K03', 'K05', 'K06', 'K09'].includes(spec.code)
+                  ? spec.code === 'K01'
+                    ? '<p>Open a terminal inside the pod from your lab terminal:</p><pre><code>kubectl exec -it deployment/mad4shell-unsafe -- bash</code></pre><p>Kubernetes picks a pod from the Deployment and starts Bash. The <code>-it</code> options let you type commands at the new prompt. Type <code>exit</code> to return to your lab terminal. An exploit such as Log4Shell can also provide a shell. This exercise uses the direct connection, which requires Kubernetes exec access.</p>'
+                    : '<p>A shell in the unsafe pod can be obtained through an exploit such as Log4Shell. For learning purposes, connect directly from your lab terminal with <code>kubectl exec -it deployment/mad4shell-unsafe -- bash</code>. This requires Kubernetes exec access.</p>'
+                  : ''
+              }${
                 spec.liveAssessment.instructions ?? ''
               }`
             : '',

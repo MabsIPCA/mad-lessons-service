@@ -42,6 +42,20 @@ $ yarn run start:dev
 $ yarn run start:prod
 ```
 
+### Lesson images
+
+Set `LESSON_IMAGES_S3_ENDPOINT` to the S3-compatible endpoint reachable from the
+lesson service and provide AWS CLI credentials with permission to write objects
+under `images/`. The bucket defaults to `mad-images` and must already exist.
+The UI's `VITE_OBJECT_STORAGE_BASE_URL` must point to the browser-readable URL
+for that bucket.
+
+When the endpoint is configured, the service uploads the bundled SVGs before
+listening on every start. A failed upload fails startup so the service manager
+can retry. Leave the endpoint unset for environments without object storage.
+The production Docker image includes the AWS CLI and SVGs. For local starts with
+uploads enabled, install the AWS CLI and put it on your PATH.
+
 ## Test
 
 ```bash

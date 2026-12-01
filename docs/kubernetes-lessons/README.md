@@ -68,7 +68,7 @@ Use the mounted ServiceAccount token and CA certificate from the K02 walkthrough
 
 ### Shared recovery setup
 
-1. Complete K01 to obtain the unsafe pod shell. Run the following in that shell before attempting K02 through K09.
+1. A vulnerability such as Log4Shell can provide a shell in the unsafe pod. For the exercises that use that pod, connect directly from your lab terminal with `kubectl exec -it deployment/mad4shell-unsafe -- bash`. This requires Kubernetes exec access. Run the following in that shell before using its mounted ServiceAccount.
 
    ```bash
    TOKEN=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
@@ -117,7 +117,7 @@ Use the evidence and expected decisions below to review changes to the questions
 
 1. Sign in with a fresh test learner holding the `app-user` role. Set `LESSONS_BASE_URL` and `ACCESS_TOKEN` as in the [defensive review steps](#use-the-service-api-for-a-defensive-review). Record the learner's Keycloak subject ID for the progress requests.
 2. Call `GET /categories?name=kubernetes` and `GET /categories/{categoryId}/lessons`. Confirm the list contains K01 through K06 and K09. For each lesson, call `GET /lessons/{lessonId}/assessments` and record the `type: 2` assessment ID. Expect the introduction, challenge, and conclusion in that order (`1`, `2`, `10`).
-3. Read the challenge and `GET /kubernetes-lessons/labs/{code}/defensive-review` side by side. Confirm that the case evidence and both questions match and that the three choices are in the same order. The expected decisions in the table above are review feedback only.
+3. Confirm that the challenge and `GET /kubernetes-lessons/labs/{code}/defensive-review` show the same case evidence. Check both decision questions and their three choices in the defensive-review response. The expected decisions in the table above are review feedback only.
 4. Submit a decision pair to `POST /assessments/{assessmentId}/answers/validation`. For K01, use `{"answers":["b,c"]}`. Expect HTTP 201 and `{"isCorrect":false}`. Submit the same pair as `{"answers":["b","c"]}` to `POST /kubernetes-lessons/labs/K01/defensive-review/verify`. Expect HTTP 200 with feedback and no flag.
 5. Check `GET /assessment-progress/user/{subjectId}/assessment/{assessmentId}` and `GET /lesson-progress/user/{subjectId}/lesson/{lessonId}`. For the fresh learner, each response should still have no completion record.
 6. Recover the live flag using the lesson-specific path in [Live flag recovery](#live-flag-recovery). Submit it as one answer. For K01, use `{"answers":["MADGOAT{K01_PRIVILEGED_WORKLOAD}"]}`. Expect HTTP 201 and `{"isCorrect":true}`. Repeat the two progress requests and confirm both report `status: 2`.

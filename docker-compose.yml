@@ -22,6 +22,12 @@ services:
       - DB_USERNAME=postgres
       - DB_PASSWORD=postgres
       - DB_NAME=mad
+      - LESSON_IMAGES_S3_ENDPOINT=${LESSON_IMAGES_S3_ENDPOINT:-}
+      - LESSON_IMAGES_S3_BUCKET=${LESSON_IMAGES_S3_BUCKET:-mad-images}
+      - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-east-1}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN:-}
     depends_on:
       - db
     volumes:
