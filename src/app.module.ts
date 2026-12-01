@@ -19,6 +19,7 @@ import { AssessmentProgressModule } from './resources/assessment-progress/assess
 import { HintsModule } from './resources/hints/hints.module';
 import { LessonProgressModule } from './resources/lesson-progress/lesson-progress.module';
 import { APP_GUARD } from '@nestjs/core';
+import { KubernetesLessonsModule } from './kubernetes-lessons/kubernetes-lessons.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { APP_GUARD } from '@nestjs/core';
     AssessmentProgressModule,
     HintsModule,
     LessonProgressModule,
+    KubernetesLessonsModule,
   ],
   controllers: [AppController],
   providers: [

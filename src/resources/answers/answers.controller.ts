@@ -14,12 +14,16 @@ import {
 import { AnswersService } from './answers.service';
 import { CreateAnswerDto } from './dto/create-answer.dto';
 import { UpdateAnswerDto } from './dto/update-answer.dto';
-import { RoleMatchingMode, Roles } from 'nest-keycloak-connect';
+import { AuthenticatedUser, RoleMatchingMode, Roles } from 'nest-keycloak-connect';
 import { validateAnswersDto } from './dto/validate-answers.dto';
+import { KubernetesLessonsService } from '../../kubernetes-lessons/kubernetes-lessons.service';
 
 @Controller('assessments/:assessment/answers')
 export class AnswersController {
-  constructor(private readonly answersService: AnswersService) {}
+  constructor(
+    private readonly answersService: AnswersService,
+    private readonly kubernetesLessons: KubernetesLessonsService,
+  ) {}
 
   @UsePipes(ValidationPipe)
   @Post()
@@ -37,7 +41,8 @@ export class AnswersController {
 
   @Get()
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
-  findAll(@Param('assessment', ParseIntPipe) assessmentId: number) {
+  async findAll(@Param('assessment', ParseIntPipe) assessmentId: number) {
+    await this.kubernetesLessons.assertLegacyAssessmentWrite(assessmentId);
     return this.answersService.findAllByAssessmentId(assessmentId);
   }
 
@@ -63,10 +68,14 @@ export class AnswersController {
   @UsePipes(ValidationPipe)
   @Post('validation')
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
-  validateAnswers(
+  async validateAnswers(
     @Param('assessment', ParseIntPipe) assessmentId: number,
     @Body() body: validateAnswersDto,
+    @AuthenticatedUser() user: any,
   ) {
+    if (await this.kubernetesLessons.assessmentContext(assessmentId)) {
+      return this.kubernetesLessons.verify(assessmentId, user.sub, body.answers);
+    }
     return this.answersService.validateAnswers(assessmentId, body);
   }
 }

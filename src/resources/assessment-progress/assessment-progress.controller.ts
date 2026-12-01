@@ -20,11 +20,13 @@ import {
   Roles,
 } from 'nest-keycloak-connect';
 import { AssessmentStatus } from '../../models/user-assessment-progress/user-assessment-progress.interface';
+import { KubernetesLessonsService } from '../../kubernetes-lessons/kubernetes-lessons.service';
 
 @Controller('assessment-progress')
 export class AssessmentProgressController {
   constructor(
     private readonly assessmentProgressService: AssessmentProgressService,
+    private readonly kubernetesLessons: KubernetesLessonsService,
   ) {}
 
   // TODO: Validate that we cannot update the same assessment twice
@@ -36,6 +38,7 @@ export class AssessmentProgressController {
     @Body() createAssessmentProgressDto: CreateAssessmentProgressDto,
     @AuthenticatedUser() user: any,
   ) {
+    await this.kubernetesLessons.assertLegacyAssessmentWrite(createAssessmentProgressDto.assessment_id);
     const createdProgress = await this.assessmentProgressService.create(
       createAssessmentProgressDto,
       user.sub,
@@ -69,10 +72,12 @@ export class AssessmentProgressController {
 
   @Patch(':id')
   @Roles({ roles: ['realm:app-user'], mode: RoleMatchingMode.ALL })
-  update(
+  async update(
     @Param('id', ParseIntPipe) id: string,
     @Body() updateAssessmentProgressDto: UpdateAssessmentProgressDto,
   ) {
+    await this.kubernetesLessons.assertLegacyAssessmentProgressWrite(+id);
+    await this.kubernetesLessons.assertLegacyAssessmentWrite(updateAssessmentProgressDto.assessment_id);
     return this.assessmentProgressService.update(
       +id,
       updateAssessmentProgressDto,
