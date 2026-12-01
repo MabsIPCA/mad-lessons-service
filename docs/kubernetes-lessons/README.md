@@ -12,6 +12,25 @@ If you're new to `kubectl`, start with `kubectl get deployments`. To read an obj
 
 The exploration endpoint returns observations without flags. Recover the flag from the lab resource named in each walkthrough. The answer verifier repeats the corresponding live condition before awarding progress.
 
+## Platform compatibility
+
+These lessons work on **Linux, macOS, and Windows (WSL 2)**. All tools use standard POSIX utilities available on all platforms:
+
+| Tool | macOS | Linux | Windows (WSL 2) |
+| --- | --- | --- | --- |
+| `kubectl` | Homebrew | package manager | WSL 2 |
+| `curl` | Homebrew or system | system | WSL 2 |
+| `bash` / `sh` | system (5.1+) | system | WSL 2 |
+| `cat`, `ls`, `grep` | system | system | WSL 2 |
+| `base64` | system | system | WSL 2 |
+| `jq` (optional) | Homebrew | package manager | WSL 2 |
+| `getent` | system | system | WSL 2 |
+| `nc` (netcat) | BSD version: `nc -l 4444` | GNU version: `nc -lvnp 4444` | WSL 2: GNU version |
+
+**Key point:** Once you're inside a Kubernetes pod (via Log4Shell or kubectl exec), all exploitation commands (`id`, `cat /proc/modules`, etc.) are **identical across all platforms** because the pod runs Linux.
+
+For platform-specific setup instructions, see the "Platform notes" section in each lesson.
+
 Sign in with an `app-user` account and send the resulting bearer token to `POST /kubernetes-lessons/labs/:code/explore` on the lessons API. For a local Helm deployment, the API base URL is `http://madgoat.tech/api/lessons`. For example:
 
 ```bash

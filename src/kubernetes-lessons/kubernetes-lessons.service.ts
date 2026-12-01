@@ -513,10 +513,7 @@ export class KubernetesLessonsService implements OnApplicationBootstrap {
     }
   }
 
-  private async verifyEvidence(
-    code: string,
-    answer: string,
-  ): Promise<boolean> {
+  private async verifyEvidence(code: string, answer: string): Promise<boolean> {
     const request = explorationRequests[code];
     if (!request) return false;
 

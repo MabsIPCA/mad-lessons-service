@@ -147,7 +147,8 @@ EOF</code></pre></li>
         <li><p>Confirm the Pod does not exist after the check.</p>
           <pre><code>kubectl get pod k04-admission-check --ignore-not-found</code></pre></li>
       </ol>`,
-      submission: 'After the dry run, recover and submit the admission canary flag.',
+      submission:
+        'After the dry run, recover and submit the admission canary flag.',
     },
     conclusion:
       'Check admission outcomes when rolling out an enforcement policy. A compliant release should still pass, and a violating release should be denied once its exception expires.',
@@ -177,7 +178,8 @@ getent hosts mad-keycloak</code></pre></li>
   http://mad-keycloak:8080/realms/MADGoat/.well-known/openid-configuration</code></pre></li>
         <li><p>Read the reachable Service metadata with the mounted token and recover annotation <code>io.mad.flag/k05</code>. Record the source, destination, port, direction, and expected policy decision.</p></li>
       </ol>`,
-      submission: 'Submit the flag recovered from the reachable service metadata.',
+      submission:
+        'Submit the flag recovered from the reachable service metadata.',
     },
     conclusion:
       'Allow the traffic the application requires and verify both permitted and denied connections. Rerun those checks after changing workload labels, since labels determine which pods a policy selects.',
@@ -236,7 +238,8 @@ ls /var/run/secrets/kubernetes.io/serviceaccount</code></pre></li>
 kubectl get deployment profile -o yaml</code></pre></li>
         <li><p>Use Explore to record the effective identities. Treat a missing template as unknown and an existing template without <code>serviceAccountName</code> as the namespace default.</p></li>
       </ol>`,
-      submission: 'Submit the flag recovered from the shared workload identity metadata.',
+      submission:
+        'Submit the flag recovered from the shared workload identity metadata.',
     },
     conclusion:
       'Assign distinct ServiceAccounts and mount tokens only where needed. Verify which identity each running workload uses and confirm that permitted API activity appears under the expected identity in audit records.',

@@ -116,7 +116,9 @@ describe('Kubernetes defensive review API', () => {
     const route = jest.spyOn(service as any, 'apiJson');
     const setRoute = (middlewares: { name: string }[]) =>
       route.mockResolvedValue({
-        metadata: { annotations: { 'io.mad.flag/k06': kubernetesLessonFlags.K06 } },
+        metadata: {
+          annotations: { 'io.mad.flag/k06': kubernetesLessonFlags.K06 },
+        },
         spec: {
           entryPoints: ['web'],
           routes: [{ services: [{ name: 'api@internal' }], middlewares }],
@@ -202,10 +204,9 @@ describe('Kubernetes defensive review API', () => {
             .expect(200);
           expect(rejected.body.isCorrect).toBe(false);
           expect(rejected.body).not.toHaveProperty('flag');
-          expect(rejected.body.results.map(({ isCorrect }) => isCorrect)).toEqual([
-            firstChoice === first,
-            secondChoice === second,
-          ]);
+          expect(
+            rejected.body.results.map(({ isCorrect }) => isCorrect),
+          ).toEqual([firstChoice === first, secondChoice === second]);
         }
       }
       expect(query).not.toHaveBeenCalled();

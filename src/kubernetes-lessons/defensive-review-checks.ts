@@ -95,8 +95,7 @@ export const defensiveReviewChecks: Readonly<Record<string, ReviewCheck[]>> = {
         'The report records a registry violation and the admission record shows that the request was allowed.',
     },
     {
-      prompt:
-        'Which admission decisions are expected at 13:00 UTC?',
+      prompt: 'Which admission decisions are expected at 13:00 UTC?',
       choices: [
         'Allow both releases because the exception was granted earlier',
         'Deny the reporting release and allow the compliant billing release',
